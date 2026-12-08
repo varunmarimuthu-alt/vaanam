@@ -1084,7 +1084,8 @@ class MainWindow(QMainWindow):
         self.nav_up.setEnabled(bool(self._current_folder))
         while self.crumb_lay.count():
             item = self.crumb_lay.takeAt(0)
-            if item.widget() is not None:
+            if item.widget() is not None:          # hide first: deleteLater alone left it drawn for a moment
+                item.widget().hide()
                 item.widget().deleteLater()
         parts = [p for p in self._current_folder.split("/") if p]
         for i in range(len(parts) + 1):

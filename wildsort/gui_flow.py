@@ -127,3 +127,9 @@ class WrapCheck(QWidget):
 
     def heightForWidth(self, w):
         return max(self.box.sizeHint().height(), self.label.heightForWidth(max(w - 26, 40)))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        w = e.size().width()
+        if isinstance(w, int) and w > 0:          # tall enough for every wrapped line of the text
+            self.setMinimumHeight(self.heightForWidth(w))
