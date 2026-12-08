@@ -47,6 +47,13 @@ def shot(name, size=(1600, 1000)):
         need, have = sc.widget().minimumSizeHint().width(), sc.viewport().width()
         if need > have:
             print(f"CLIPPED {name} {label}: content needs {need}px, panel shows {have}px")
+            if name.startswith("1-"):
+                from PySide6.QtWidgets import QWidget
+                kids = [(k.minimumSizeHint().width(), type(k).__name__, k.objectName(),
+                         (getattr(k, "text", lambda: "")() or "")[:40] if callable(getattr(k, "text", None)) else "")
+                        for k in sc.widget().findChildren(QWidget) if k.isVisible()]
+                for wdt, cls, obj, txt in sorted(kids, reverse=True)[:12]:
+                    print(f"WIDEST {label} {wdt}px {cls} {obj} {txt!r}")
     w.grab().save(str(out / f"{name}.png"))
 
 
