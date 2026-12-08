@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Install the offline AI later, from inside the app (for an 'online only' installation).
 
 Same steps as setup.bat in full mode: PyTorch (the NVIDIA GPU build if an NVIDIA card is present), then

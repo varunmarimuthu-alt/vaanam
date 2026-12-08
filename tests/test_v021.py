@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """0.21: the place typed freely (spelling forgiven), lists of the place in the trip's month (migrants too),
 the country as the fallback and the AI after that - no continents; the species index refreshed weekly and
 never deleted; disk space and the review photos."""

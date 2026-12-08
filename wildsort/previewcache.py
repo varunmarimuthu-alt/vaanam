@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Preview cache: each RAW is opened and its embedded preview decoded ONCE.
 
 The camera's embedded JPEG (often 24-45 MP) is decoded a single time, reduced to 2560 px, rotated upright

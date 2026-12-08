@@ -1,7 +1,7 @@
 # Vaanam - notes for Claude
 
 Vaanam (வானம், "sky") sorts wildlife RAW photos into species folders. Created by Varun Marimuthu;
-free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, LICENSE). Windows first; Linux too.
+free software under the GNU GPL v3 or later (LICENSE), like Imai. Windows first; Linux too.
 
 ## Layout
 - `wildsort/` - the app (Python 3.12, PySide6). `gui.py` window, `sorter.py` pipeline, `engine_host.py`

@@ -1,3 +1,4 @@
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Build a signed Vaanam release zip and Linux tarball:
     python3 tools/build_release.py <repo> <outdir> [<release private key .pem>]
 The key may also come from the VAANAM_RELEASE_KEY environment variable (a path), as in the GitHub workflow.

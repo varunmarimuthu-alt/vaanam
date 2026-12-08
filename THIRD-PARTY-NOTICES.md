@@ -1,6 +1,10 @@
 # Third-party notices
 
-Vaanam (c) 2026 Varun Marimuthu is built on the work of many others. This file names every program,
+Vaanam (c) 2026 Varun Marimuthu - licensed under the GNU General Public License v3.0 or later (see LICENSE).
+Vaanam copies photos into the output folder by default and never deletes originals unless you choose Move;
+keep your own backups of irreplaceable photos all the same.
+
+Vaanam is built on the work of many others. This file names every program,
 library, AI model and data source it uses or downloads, with its licence or terms as published by its
 authors (check the linked project for the authoritative text). Nothing listed here is owned by Vaanam's
 author; all trademarks belong to their owners.
@@ -28,14 +32,15 @@ author; all trademarks belong to their owners.
 | [OpenCLIP](https://github.com/mlfoundations/open_clip) | model loading (used by pybioclip) | MIT |
 | [Hugging Face Hub](https://github.com/huggingface/huggingface_hub) | downloading the model | Apache-2.0 |
 | [MegaDetector](https://github.com/agentmorris/MegaDetector) (MDv5a model and `megadetector` package) | finding the animal in each frame | MIT |
-| YOLOv5 code by [Ultralytics](https://github.com/ultralytics/yolov5) (used inside MegaDetector v5) | the detector network | AGPL-3.0 |
+| YOLOv5 code by [Ultralytics](https://github.com/ultralytics/yolov5) (used inside MegaDetector v5) | the detector network | AGPL-3.0 (may be combined with Vaanam's GPL-3.0: GPL section 13) |
 
 ## Data and web services (used over the internet; nothing is bundled)
 
 | Source | Used for | Terms |
 |---|---|---|
-| [iNaturalist](https://www.inaturalist.org) API | species lists for a place / country / continent, place suggestions, Tamil names, reference photos | [iNaturalist API terms](https://www.inaturalist.org/pages/api+reference); observations and photos belong to their observers, under the licence shown with each (reference photos are shown with their credit) |
+| [iNaturalist](https://www.inaturalist.org) API | species lists for a place (by month) and its country, place suggestions, Tamil names, reference photos | [iNaturalist API terms](https://www.inaturalist.org/pages/api+reference); observations and photos belong to their observers, under the licence shown with each (reference photos are shown with their credit) |
 | [eBird](https://ebird.org) API (Cornell Lab of Ornithology) | bird lists and English / Tamil bird names (with your own key) | [eBird API Terms of Use](https://www.birds.cornell.edu/home/ebird-api-terms-of-use/) - non-commercial use |
+| [Photon](https://photon.komoot.io) by komoot, on [OpenStreetMap](https://www.openstreetmap.org/copyright) data | finding the place you type (spelling mistakes forgiven) | Photon: Apache-2.0; data (c) OpenStreetMap contributors, ODbL |
 | [Wikidata](https://www.wikidata.org) | Tamil names (from Tamil Wikipedia editors) | CC0 1.0 |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) map tiles | the Life List sightings map | (c) OpenStreetMap contributors, ODbL |
 | [Leaflet](https://leafletjs.com) (loaded by the sightings map page) | the map viewer | BSD-2-Clause |

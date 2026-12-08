@@ -45,9 +45,9 @@ logged in user_data/Error logs.
 
 ## Licence and disclaimer
 
-Vaanam's source code is included and open to read, change and share - for **personal, non-commercial use
-only** (PolyForm Noncommercial License 1.0.0, see LICENSE). It comes without any warranty; the AI's
-identifications can be wrong. Every third-party program, model and data source is listed, with its
+Vaanam is free software under the **GNU General Public License v3** (or later): you may use, study,
+share and change it; versions you distribute must stay under the GPL, with their source. It comes without
+any warranty; the AI's identifications can be wrong. Every third-party program, model and data source is listed, with its
 licence, in THIRD-PARTY-NOTICES.md.
 
 ## Credits

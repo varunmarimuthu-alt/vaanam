@@ -1,5 +1,5 @@
 @echo off
-REM Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+REM Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 REM Measure where the time goes on this PC (nothing is sorted or changed).
 setlocal
 cd /d "%~dp0"

@@ -260,7 +260,15 @@ menu, and `uninstall-linux.sh` removes it again. Needs Python 3.10-3.13 with ven
 
 ## Licence
 
-(c) 2026 Varun Marimuthu. Source included; free for **personal, non-commercial use** under the PolyForm
-Noncommercial License 1.0.0 (see LICENSE, which also has the disclaimer). Third-party software, models and
-data: THIRD-PARTY-NOTICES.md. Built with AI assistance from Claude (Anthropic).
+Copyright © 2026 Varun Marimuthu. Built with AI assistance from Claude (Anthropic).
+
+Vaanam is free software: you can redistribute it and/or modify it under the terms of the
+**GNU General Public License v3.0** or (at your option) any later version. It comes with **no warranty**.
+See [LICENSE](LICENSE). Third-party components, AI models and data sources and their licences are listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+**Disclaimer.** The species identifications are made by AI models and can be wrong - check them before
+relying on them (for records, eBird submissions or publications). Vaanam copies your photos by default and
+never deletes originals unless you choose Move; keep backups all the same. The data services Vaanam uses
+have their own terms - for example eBird's data is for non-commercial use only.
 

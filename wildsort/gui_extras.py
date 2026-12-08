@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """0.18 window additions: species gallery, compare view, drag-and-drop folders, the first-run page and the
 look-alike reference photos. (c) 2026 Varun Marimuthu."""
 from __future__ import annotations
@@ -337,7 +337,7 @@ class FirstRunDialog(QDialog):
         title = QLabel("Welcome to Vaanam  \u00b7  \u0bb5\u0bbe\u0ba9\u0bae\u0bcd")
         title.setObjectName("species")
         intro = QLabel("Four things and you are ready. Photos are copied into species folders (the originals "
-                       "stay where they are) only when you Finalise.\n\nFree for personal, non-commercial use "
+                       "stay where they are) only when you Finalise.\n\nFree software under the GNU GPL v3 "
                        "(see LICENSE). Identifications are made by AI and can be wrong - please check them.")
         intro.setWordWrap(True); intro.setObjectName("dim")
         self.folder = QLineEdit(s.get("last_input", ""))

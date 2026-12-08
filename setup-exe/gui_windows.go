@@ -1,4 +1,4 @@
-// Vaanam Setup (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+// Vaanam Setup (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 //go:build windows
 
 // Vaanam Setup: a small native Windows installer (no .NET, no PowerShell window).
@@ -586,7 +586,7 @@ func (a *ui) build() {
 	send(log, wmSetFont, a.fontMono, 1)
 	send(log, emLimitText, 0, 0)
 	y += 160
-	a.label("\u00a9 2026 Varun Marimuthu  \u00b7  free for personal, non-commercial use", 20, y+7, 420, 18, false)
+	a.label("\u00a9 2026 Varun Marimuthu  \u00b7  free software (GNU GPL v3)", 20, y+7, 420, 18, false)
 	a.child("BUTTON", "Install", bsDefPushButton|wsTabStop, idInstall, 440, y, 110, 30)
 	a.child("BUTTON", "Cancel", bsPushButton|wsTabStop, idCancel, 560, y, 110, 30)
 	enable(a.ctl[idInstall], a.rel != nil)

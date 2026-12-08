@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Desktop window (PySide6 / Qt - Windows, macOS, Linux), styled after Lightroom's Library module.
 
 Layout:  top bar (brand + actions) | left panel (source, recognition, location, output, eBird)
@@ -1447,7 +1447,7 @@ class MainWindow(QMainWindow):
         sb.addPermanentWidget(self.bar)
         sb.addPermanentWidget(self.btn_log)
         # copyright and terms: top right of the window
-        self.copyright = _ClickLabel(f"{COPYRIGHT}  \u00b7  personal, non-commercial use  ")
+        self.copyright = _ClickLabel(f"{COPYRIGHT}  \u00b7  free software (GPL v3)  ")
         self.copyright.setObjectName("dim")
         self.copyright.setCursor(Qt.PointingHandCursor)
         self.copyright.setToolTip("About Vaanam, its licence and disclaimer")
@@ -1623,7 +1623,7 @@ class MainWindow(QMainWindow):
         act(h, "Report a problem…", self._report_problem,
             tip="Open a GitHub issue with the version and the end of the error log filled in")
         h.addSeparator()
-        act(h, "Licence (personal, non-commercial use)", lambda: self._open_doc("LICENSE"))
+        act(h, "Licence (GNU GPL v3)", lambda: self._open_doc("LICENSE"))
         act(h, "Third-party notices", lambda: self._open_doc("THIRD-PARTY-NOTICES.md"))
         act(h, "About Vaanam", self._about)
 
@@ -3125,8 +3125,10 @@ class MainWindow(QMainWindow):
                     "groups bursts, checks focus, writes Lightroom keywords and keeps a life list.</p>"
                     f"<p>Created by <b>Varun Marimuthu</b>. {COPYRIGHT}.<br>"
                     "Built with AI assistance from Claude (Anthropic).</p>"
-                    "<p><b>Free for personal, non-commercial use</b> - source code included, licensed under the "
-                    "PolyForm Noncommercial License 1.0.0 (see LICENSE). Not for commercial use.</p>"
+                    "<p>Free software under the <b>GNU General Public License v3</b> (or later): you may use, "
+                    "study, share and change it; versions you distribute must stay under the GPL. No warranty - "
+                    "the AI's identifications can be wrong.<br>"
+                    "<a href='https://github.com/varunmarimuthu-alt/vaanam'>github.com/varunmarimuthu-alt/vaanam</a></p>"
                     "<p><b>Disclaimer:</b> provided as is, without any warranty. Identifications are made by AI "
                     "and can be wrong - check before you rely on them (e.g. for records or eBird). Keep backups "
                     "of your photos; Vaanam copies by default but you use it at your own risk.</p>"
