@@ -951,7 +951,7 @@ class MainWindow(QMainWindow):
             self.filter_combo.setItemData(self.filter_combo.count() - 1, FILTER_TIPS.get(key, ""), Qt.ToolTipRole)
         self.filter_combo.setToolTip("Which photos to show in this folder")
         self.filter_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.filter_combo.setMinimumContentsLength(9)
+        self.filter_combo.setMinimumContentsLength(16)
         self.filter_combo.currentIndexChanged.connect(
             lambda _i: self._set_filter(key=self.filter_combo.currentData() or "all"))
         nh.addWidget(self.filter_combo)
@@ -1141,10 +1141,10 @@ class MainWindow(QMainWindow):
             cards = []
             here = [it for it in tree.get(path, []) if getattr(it, "src_dir", "") == path]
             if here:
-                cards.append((path + FILES_HERE, f"Photos in this folder\n{len(here)} RAW files", here[0], ""))
+                cards.append((path + FILES_HERE, f"Photos in this folder\n{len(here)} RAW file{'s' if len(here) != 1 else ''}", here[0], ""))
             for child in kids:
                 members = tree[child]
-                cards.append((child, f"{child.split('/')[-1]}\n{len(members)} RAW files", members[0], child))
+                cards.append((child, f"{child.split('/')[-1]}\n{len(members)} RAW file{'s' if len(members) != 1 else ''}", members[0], child))
             self.gallery.fill_cards(cards)
             self.stack.setCurrentIndex(4)
         self._update_nav()

@@ -82,7 +82,7 @@ def shot(name, size=(1600, 1000)):
     # what is cut off: the widest thing inside each side panel compared with the panel itself
     for label, sc in (("left", w.left_scroll), ("right", w.right_scroll)):
         need, have = sc.widget().minimumSizeHint().width(), sc.viewport().width()
-        if need > have:
+        if need > have and sc.isVisible():
             print(f"CLIPPED {name} {label}: content needs {need}px, panel shows {have}px")
             if name.startswith("1-"):
                 from PySide6.QtWidgets import QWidget
