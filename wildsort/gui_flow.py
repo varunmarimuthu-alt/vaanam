@@ -113,8 +113,7 @@ class WrapCheck(QWidget):
     def setChecked(self, on):
         self.box.setChecked(on)
 
-    def setToolTip(self, tip):
-        super().setToolTip(tip)
+    def setToolTip(self, tip):          # on the box and its text (where the pointer is)
         self.box.setToolTip(tip); self.label.setToolTip(tip)
 
     def setText(self, text):
