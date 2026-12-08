@@ -31,7 +31,7 @@ from .engines import ENGINE_CHOICES
 from .gui_grid import FILTER_TIPS, FILTERS, LoupeView, PhotoModel, Section, ThumbDelegate, ThumbLoader
 from .gui_widgets import WelcomeDialog, run_bg
 from .categories import Decision
-from .gui_flow import GAP, PAD, flow_bar
+from .gui_flow import GAP, PAD, WrapCheck, flow_bar
 from .session import (LEAF_TOPS, EditHistory, NavHistory, ProgressClock, children, folder_tree, is_leaf, shot_summary,
                       stage_of)
 from .sorter import (Cancelled, PlanItem, Sorter, accept_guess, base_folder, transfer_mode, default_output, focus_dir_names, find_undo_folder, latest_manifest,
@@ -752,7 +752,7 @@ class MainWindow(QMainWindow):
         self.output = QLineEdit(s.get("output_folder", ""))
         self.output.setPlaceholderText("(new folder 'Vaanam Sorted' inside the photo folder)")
         bout = QPushButton("Browse…"); bout.clicked.connect(lambda: self._pick(self.output))
-        self.recursive = QCheckBox("Include subfolders"); self.recursive.setChecked(s["include_subfolders"])
+        self.recursive = WrapCheck("Include subfolders"); self.recursive.setChecked(s["include_subfolders"])
         self.recursive.toggled.connect(lambda _x: self._load_folder(force=True))
         self.dest_hint = QLabel(""); self.dest_hint.setObjectName("dim"); self.dest_hint.setWordWrap(True)
         src = _stack_form(("Photo folder", _hbox(self.input, bin_)), ("Sort into", _hbox(self.output, bout)),
@@ -781,7 +781,7 @@ class MainWindow(QMainWindow):
         self.key_state = QLabel(""); self.key_state.setObjectName("dim"); self.key_state.setWordWrap(True)
         b_key = QPushButton("Cloud AI key…"); b_key.clicked.connect(lambda: self._keys())
         b_key.setToolTip("Gemini (free key) or Claude: the cloud AI for unsure photos or for everything")
-        self.use_jpeg = QCheckBox("Cloud check uses the JPEG shot with the RAW")
+        self.use_jpeg = WrapCheck("Cloud check uses the JPEG shot with the RAW")
         self.use_jpeg.setToolTip("RAW+JPEG shooting: Vaanam identifies from the RAW (fastest). Photos sent to the "
                                  "cloud for a second opinion use the JPEG (more detail), and the JPEG is the "
                                  "fallback if a RAW cannot be read. JPEGs are never shown, copied or sorted.")
@@ -804,8 +804,8 @@ class MainWindow(QMainWindow):
         self.transfer.addItem("Move", "move")
         self.transfer.addItem("Keywords only (files stay put)", "none")
         self.transfer.setCurrentIndex(max(0, self.transfer.findData(transfer_mode(s))))
-        self.tag = QCheckBox("Write species keywords (.xmp for Lightroom)"); self.tag.setChecked(s["write_xmp"])
-        self.life = QCheckBox("Add sightings to my life list"); self.life.setChecked(bool(s.get("life_list", False)))
+        self.tag = WrapCheck("Write species keywords (.xmp for Lightroom)"); self.tag.setChecked(s["write_xmp"])
+        self.life = WrapCheck("Add sightings to my life list"); self.life.setChecked(bool(s.get("life_list", False)))
         self.cull_note = QLabel(""); self.cull_note.setObjectName("dim"); self.cull_note.setWordWrap(True)
         self._update_cull_note()
         bset = QPushButton("More settings…"); bset.clicked.connect(self._settings)
