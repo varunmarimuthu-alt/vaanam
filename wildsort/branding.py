@@ -400,14 +400,6 @@ def build(s: dict, force: bool = False) -> Path:
     return LOGO_PNG
 
 
-def reset_files() -> None:
-    for p in BRAND_DIR.glob("logo*"):
-        try:
-            p.unlink()
-        except OSError:
-            pass
-
-
 def update_windows_shortcuts(log=lambda m: None) -> bool:
     """Point the Desktop / Start-menu shortcuts and the Apps entry at the new icon (Windows only)."""
     if not sys.platform.startswith("win") or not LOGO_ICO.exists():

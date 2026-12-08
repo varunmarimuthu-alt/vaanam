@@ -169,16 +169,6 @@ def test_flag_mode_keeps_species_folder():
     assert it.decision.folder == "Birds/Tiger (Panthera tigris)" and it.focus == "reject"
 
 
-def test_location_known(monkeypatch, tmp_path):
-    files = [RawFile(tmp_path / "a.NEF")]
-    monkeypatch.setattr(sorter.rawfiles, "read_metadata", lambda p: (None, None, ""))
-    assert not sorter.location_known(dict(settings.DEFAULTS), files)
-    assert sorter.location_known(dict(settings.DEFAULTS, ebird_preset="Sri Lanka"), files)
-    monkeypatch.setattr(sorter.rawfiles, "read_metadata", lambda p: (None, (7.0, 80.0), ""))
-    assert not sorter.location_known(dict(settings.DEFAULTS), files)     # photo GPS is ignored by default
-    assert sorter.location_known(dict(settings.DEFAULTS, use_gps=True), files)
-
-
 def test_runs_without_console(monkeypatch, tmp_path):
     """pythonw.exe (desktop shortcut) has no stdout/stderr; downloads must not crash."""
     import sys

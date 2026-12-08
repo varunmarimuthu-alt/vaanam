@@ -1353,21 +1353,6 @@ def set_focus(item: PlanItem, focus: str, settings: dict) -> None:
     item.decision = replace(d, folder=folder)
 
 
-def location_known(settings: dict, files: list, sample: int = 15) -> bool:
-    """Is there anything telling us where these photos were taken?"""
-    if settings.get("place") or settings.get("countries") or settings.get("region_hint") or settings.get("ebird_regions") or settings.get("ebird_preset") \
-            or settings.get("species_filter_file"):
-        return True
-    if settings.get("use_gps", False):
-        for f in files[:sample]:
-            try:
-                if rawfiles.read_metadata(f.path)[1]:
-                    return True
-            except Exception:
-                pass
-    return False
-
-
 # ---------------------------------------------------------------------- undo
 
 def latest_manifest(output_dir) -> Path | None:

@@ -59,16 +59,13 @@ sorter.set_destination(it, "Birds/Malabar Grey Hornbill (Ocyceros griseus)", w.s
 w._after_edit([it], "x")
 assert "Ocyceros griseus" in str(it.placed) and it.placed.exists()
 gui.ReidentifyDialog(w.s, 3, True).choice()
-gui.RenameDialog(["A (b c)"], "Birds/X", 2).folder()
 gui.SettingsDialog(w.s, w).values()
 w._about()
 
 # ---- 0.18: gallery, compare, zoom, drag & drop, Ctrl+Z, lifers, status clock, trip report, first run
 from wildsort import gui_extras, gui_lifelist  # noqa: E402
-w._show_gallery(); w._fill_gallery()
-rows = gui_extras.gallery_rows(plan.items, lambda f: sorter.base_folder(f, w.s))
-assert rows and all(r[4] >= 1 for r in rows)
-w._gallery_open(rows[0][0]); assert w._current_folder == rows[0][0]
+first = next(iter(gui.children(w._tree(), "")), "")
+w._navigate(first); assert w._current_folder == first
 w._zoom_toggled(True); w._zoom_toggled(False)
 gui_extras.CompareDialog(plan.items[:2], w._flag_items, w)
 w._compare()
@@ -93,8 +90,6 @@ w._open_path = lambda p: None
 w._trip_report()
 page = out.read_text(encoding="utf-8")
 assert "Varun Marimuthu" in page and "Ocyceros griseus" in page, page[:500]
-gui_extras.FirstRunDialog(w.s, [("offline", "This PC"), ("gemini", "Gemini")]).values()
-w._first_run()
 w._show_guesses(plan.items[0])
 gui_lifelist.LifeListDialog(w.s, w)
 v = gui.SettingsDialog(w.s, w).values(); assert v["theme"] in ("dark", "light")
@@ -138,9 +133,8 @@ w._navigate(UNCLEAR_FOLDER); assert rv in w._folder_items(UNCLEAR_FOLDER)
 plan.applied_mode = "copy"; plan.finalised = False
 w._learn(plan); assert plan.learned is not None
 gui_extras.LearningDialog(w)
-w._countries_changed(); w._update_key_state(); w._update_steps(); w._save_splits(); w._restore_splits()
+w._update_key_state(); w._update_steps(); w._save_splits(); w._restore_splits()
 w._toggle_log(True); w._toggle_log(False); w._escape(); w._show_all()
-gui_extras.FirstRunDialog(w.s, [("offline", "This PC")], cloud=False).values()
 # ---- 0.19 menus, theme switch, Tamil line, folder header with bursts
 w._build_menu()
 w._set_look(theme="light"); assert w.s["theme"] == "light"
@@ -151,7 +145,7 @@ w._navigate(kf); w._update_folder_head()
 from wildsort.tamil import shared  # noqa: E402
 shared().names["alcedo atthis"] = "சிறிய மீன்கொத்தி"
 assert w._tamil_line("Alcedo atthis") == "சிறிய மீன்கொத்தி"
-w._sync_engine_menu(0); w._open_doc = lambda rel: None; w._focus_countries()
+w._sync_engine_menu(0); w._open_doc = lambda rel: None
 # ---- 0.19.2 place box with suggestions
 pb = w.place_box
 pb._results["Thattekad Bird Sanctuary, IN-KL, IN"] = {"id": 7, "name": "x", "lat": 10.1, "lng": 76.7}

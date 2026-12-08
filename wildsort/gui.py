@@ -407,22 +407,6 @@ class SettingsDialog(QDialog):
         }
 
 
-def _form(*rows, margins=(12, 10, 12, 12)) -> QWidget:
-    """A panel body: label/widget rows (a None label spans the row)."""
-    w = QWidget()
-    f = QFormLayout(w)
-    f.setContentsMargins(*margins)
-    f.setVerticalSpacing(7)
-    f.setLabelAlignment(Qt.AlignLeft)
-    for label, widget in rows:
-        if label is None:
-            f.addRow(widget)
-        else:
-            lab = QLabel(label); lab.setObjectName("dim")
-            f.addRow(lab, widget)
-    return w
-
-
 def _stack_form(*rows, margins=(12, 10, 12, 12)) -> QWidget:
     """A panel body with each label above its field, so long labels and long choices are never clipped."""
     w = QWidget()
@@ -463,42 +447,6 @@ def _hbox(*widgets, stretch_first=True) -> QWidget:
     for i, x in enumerate(widgets):
         h.addWidget(x, 1 if (i == 0 and stretch_first) else 0)
     return w
-
-
-class RenameDialog(QDialog):
-    """Give a folder's photos another species name: type to search, or type any name."""
-
-    def __init__(self, names: list[str], folder: str, count: int, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("Rename species")
-        self.setMinimumWidth(420)
-        v = QVBoxLayout(self)
-        head = QLabel(f"<b>{folder.split('/')[-1]}</b> - {count} photo(s)")
-        head.setWordWrap(True); v.addWidget(head)
-        self.group = QComboBox()
-        self.group.addItem("Bird", "Birds"); self.group.addItem("Mammal", "Mammals")
-        if folder.startswith("Mammals"):
-            self.group.setCurrentIndex(1)
-        self.name = QComboBox(); self.name.setEditable(True); self.name.setInsertPolicy(QComboBox.NoInsert)
-        self.name.addItems(names)
-        self.name.setEditText("")
-        comp = QCompleter(names, self)
-        comp.setCaseSensitivity(Qt.CaseInsensitive)
-        comp.setFilterMode(Qt.MatchContains)
-        self.name.setCompleter(comp)
-        self.name.lineEdit().setPlaceholderText("Type: common or scientific name, e.g. Malabar Grey Hornbill")
-        f = QFormLayout(); f.addRow("Group", self.group); f.addRow("Species", self.name)
-        v.addLayout(f)
-        note = QLabel("The other name is filled in automatically. Photos already sorted are moved to the new folder "
-                      "(Undo reverses it).")
-        note.setWordWrap(True); note.setObjectName("dim"); v.addWidget(note)
-        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.accepted.connect(self.accept); bb.rejected.connect(self.reject)
-        v.addWidget(bb)
-
-    def folder(self) -> str:
-        name = self.name.currentText().strip()
-        return f"{self.group.currentData()}/{name}" if name else ""
 
 
 class ReidentifyDialog(QDialog):
@@ -898,18 +846,6 @@ class MainWindow(QMainWindow):
         self._update_dest_hint()
         self.output.textChanged.connect(lambda _t: self._update_dest_hint())
         return scroll
-
-    def _countries(self) -> list[str]:
-        return list(self.s.get("countries") or [])
-
-    def _add_country(self):
-        pass
-
-    def _remove_country(self):
-        pass
-
-    def _countries_changed(self):
-        self._place_changed()
 
     def _place_changed(self):
         self.s["region_hint"] = self.s.get("place", "")
@@ -1692,11 +1628,6 @@ class MainWindow(QMainWindow):
         self.status.setText("Saved. " + ("It applies from the next Identify." if key in
                                          ("unclear_folder", "check_every_frame", "learn_from_corrections") else ""))
 
-    def _focus_countries(self):
-        self.left_scroll.setVisible(True)
-        self.left_scroll.ensureWidgetVisible(self.place_box)
-        self.place_box.line.setFocus()
-
     def _open_doc(self, rel):
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QDesktopServices
@@ -2067,10 +1998,6 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
         return sorted(names, key=str.lower)
-
-    def _rename_folder(self):
-        """(Older entry point) - the 'This folder' panel now does this."""
-        self._fx_begin()
 
     # ================================================================ this folder: wrong species?
     def _fx_begin(self):
@@ -2703,18 +2630,6 @@ class MainWindow(QMainWindow):
         self.grid.scrollTo(self.model.index(row))
 
     # ================================================================ 0.18: gallery, zoom, compare, undo, drag
-    def _show_gallery(self):
-        """(0.18 name) The folders explorer."""
-        self._go_folders()
-
-    def _fill_gallery(self):
-        if self.stack.currentIndex() == 4:
-            self._fill_explorer()
-
-    def _gallery_open(self, folder):
-        if folder:
-            self._navigate(folder)
-
     def _zoom_toggled(self, on):
         self.loupe.set_zoom(on)
         if on and self.stack.currentIndex() == 1:
@@ -2836,6 +2751,18 @@ class MainWindow(QMainWindow):
             return
         self._start("sort", use_plan=True)
 
+    def _remember_place(self):
+        """The place (and month) just used joins the ones whose species lists are refreshed every week."""
+        pt = self.s.get("place_point") or []
+        if not self.s.get("place") or len(pt) < 2:
+            return
+        from . import worldlists
+        worldlists.remember(self.s, {"place": self.s["place"], "lat": pt[0], "lng": pt[1],
+                                     "radius_km": int(self.s.get("place_radius_km") or 40),
+                                     "cc": self.s.get("place_cc", ""), "country": self.s.get("place_country", ""),
+                                     "month": int(self.s.get("trip_month") or 0)})
+        settings.save(self.s)
+
     def _after_finalise(self):
         """The photos of each guess were only needed for review: delete them (the species index stays)."""
         if not self.s.get("clear_review_photos", True):
@@ -2866,30 +2793,6 @@ class MainWindow(QMainWindow):
     def _learn_note(plan) -> str:
         n = (getattr(plan, "learned", None) or (0, 0))[0]
         return f" Vaanam learned from {n} correction(s) - see Tools > Corrections log." if n else ""
-
-    def _first_run(self):
-        """The start page: photo folder, where you shot, which AI and its cloud key - all on one page."""
-        try:
-            from .gui_extras import FirstRunDialog
-            engines = [(self.engine.itemData(i), self.engine.itemText(i)) for i in range(self.engine.count())]
-            dlg = FirstRunDialog(self.s, engines, self, cloud=self.cloud_ok)
-        except Exception:
-            self._log(traceback.format_exc())
-            return self._keys(first_run=True)
-        ok = dlg.exec()
-        if ok:
-            self.s.update(dlg.values())
-        self.s.update(welcome_done=True, first_run_done=True, start_page_seen=START_PAGE)
-        settings.save(self.s)
-        if not ok:
-            return
-        self.input.setText(self.s.get("last_input", ""))
-        self._sync_region()
-        self.engine.setCurrentIndex(max(self.engine.findData(self.s.get("engine", "offline")), 0))
-        self._grey_cloud_engines()
-        self._update_key_state()
-        if self.input.text().strip():
-            self._load_folder(force=True)
 
     def _fetch_refphotos(self, guesses):
         """Download reference photos of the guessed species in the background (once per species)."""
@@ -3387,6 +3290,7 @@ class MainWindow(QMainWindow):
             self._learn(plan)
             plan.finalised = True
             self._after_finalise()
+        self._remember_place()
         self._busy(False)
         if mode == "sort":
             how = {"copy": "copied into", "move": "moved into", "none": "tagged; sorted folders in"}[transfer_mode(self.s)]

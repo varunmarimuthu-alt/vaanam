@@ -540,6 +540,3 @@ def read_exif_summary(path: Path) -> dict:
     return out
 
 
-def read_capture_time(path: Path):  # kept for compatibility with 0.1.x
-    dt, _gps, src = read_metadata(path)
-    return dt, src

@@ -28,7 +28,7 @@ Sources: [G] = the earlier Gemini plan (V6-V20), [C] = earlier Claude suggestion
 ## Done in 0.19 (workflow)
 Four-step workflow with Finalise, folders explorer with back / forward, whole-folder "Wrong species?" with
 three alternatives, Unclear and rejects (every burst frame checked), review beside photos of each guess
-(0.20.3: photos only, no browser), countries as broad hint lists, learning from corrections, resizable panels that never clip.
+(0.20.3: photos only, no browser), lists of the place and month with the country as fallback (0.21), learning from corrections, resizable panels that never clip.
 
 ## Done in 0.18 (window)
 Species gallery, compare 2-up / 4-up, zoom to subject, drag and drop, Ctrl+Z, look-alike reference photos,

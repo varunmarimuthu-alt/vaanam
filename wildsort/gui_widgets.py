@@ -2,16 +2,14 @@
 """Widgets for the main window: eBird checklist panel, location prompt, review panel."""
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QRunnable, QThread, QThreadPool, QUrl, Qt, Signal
-from PySide6.QtGui import QDesktopServices, QImage, QPixmap
+from PySide6.QtCore import QObject, QRunnable, QThread, QUrl, Qt, Signal
+from PySide6.QtGui import QDesktopServices, QImage
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
-    QListWidget, QPushButton, QVBoxLayout, QWidget,
+    QPushButton, QVBoxLayout, QWidget,
 )
 
-from . import settings
-from .ebird import (COUNTRY_NAMES, PRESETS, EBird, apply_selection, checklist_summary,
-                    download_checklists, preset_place_names)
+from .ebird import (COUNTRY_NAMES, PRESETS, EBird, preset_place_names)
 
 ANY = "(whole area)"
 
@@ -197,101 +195,6 @@ class RegionPicker(QWidget):
 
 # ---------------------------------------------------------------- species checklist panel
 
-class EBirdPanel(QGroupBox):
-    """Species checklists for the area you shoot in: birds from eBird, mammals (plus reptiles and
-    amphibians) from iNaturalist. The offline BioCLIP 2 engine then only picks species found there."""
-    applied = Signal()
-
-    def __init__(self, s: dict, parent=None, compact: bool = False):
-        super().__init__("" if compact else
-                         "Species checklists  (birds from eBird, mammals from iNaturalist - the offline engine "
-                         "only picks species found there)", parent)
-        self.s = s
-        self.key_state = QLabel(""); self.key_state.setObjectName("dim")
-        self.bkey = QPushButton("API keys\u2026")
-        self.bkey.setToolTip("Add or change the eBird key (free) and cloud AI keys")
-        self.bkey.clicked.connect(self._open_keys)
-        self.use = QCheckBox("Use eBird for birds"); self.use.setChecked(s.get("use_ebird", True))
-        self.use.toggled.connect(self._use_toggled)
-        note = QLabel("Mammals, reptiles and amphibians come from iNaturalist - no key needed.")
-        note.setObjectName("dim"); note.setWordWrap(True)
-        self.picker = RegionPicker(s, vertical=compact)
-        self.btn = QPushButton("Download checklists")
-        self.btn.clicked.connect(self._download)
-        self.info = QLabel(self._active_text()); self.info.setWordWrap(True)
-        v = QVBoxLayout(self)
-        if compact:
-            self.info.setObjectName("dim")
-            v.setContentsMargins(10, 8, 10, 10); v.setSpacing(6)
-            v.addWidget(self.use)
-            k = QHBoxLayout(); k.addWidget(self.key_state, 1); k.addWidget(self.bkey); v.addLayout(k)
-            v.addWidget(note)
-            v.addWidget(self.picker)
-            v.addWidget(self.btn)
-            v.addWidget(self.info)
-        else:
-            top = QHBoxLayout(); top.addWidget(self.use); top.addWidget(self.key_state); top.addWidget(self.bkey)
-            top.addWidget(note); top.addWidget(self.info, 1)
-            bottom = QHBoxLayout(); bottom.addWidget(self.picker, 1); bottom.addWidget(self.btn)
-            v.addLayout(top); v.addLayout(bottom)
-        self._show_key_state()
-        if s.get("ebird_api_key"):
-            self.picker.load_countries()
-
-    def _show_key_state(self):
-        self.key_state.setText("eBird key: set \u2713" if self.s.get("ebird_api_key") else "eBird key: not set")
-
-    def _open_keys(self):
-        WelcomeDialog(self.s, self.window()).exec()
-        settings.save(self.s)
-        self.refresh_key()
-
-    def refresh_key(self):
-        """Called after the API keys dialog: pick up a new or changed eBird key."""
-        self._show_key_state()
-        self.info.setText(self._active_text())
-        if self.s.get("ebird_api_key"):
-            self.picker.load_countries()
-
-    def _active_text(self) -> str:
-        label = self.s.get("ebird_region_label")
-        gps = "Photos with GPS use their own location first. " if self.s.get("use_gps", False) else ""
-        nokey = "" if self.s.get("ebird_api_key") else \
-            " Without an eBird key: pick a rough area; birds then also come from iNaturalist."
-        if label:
-            return f"{gps}Active area: {label}.{nokey}"
-        return f"{gps}No area chosen yet - pick one, or Vaanam asks when you sort.{nokey}"
-
-    def _use_toggled(self, on):
-        self.s["use_ebird"] = on
-        settings.save(self.s)
-
-    def refresh(self):
-        self.info.setText(self._active_text())
-
-    def _download(self):
-        sel = self.picker.selection()
-        if not sel:
-            self.info.setText("Pick a rough area, or a country / state / park, first.")
-            return
-        self.btn.setEnabled(False)
-        self.info.setText("Downloading bird and mammal checklists… (one minute or so the first time)")
-        snapshot = dict(self.s)
-
-        def done(result):
-            birds, others, sel_ = result
-            apply_selection(self.s, sel_)
-            settings.save(self.s)
-            self.btn.setEnabled(True)
-            self.info.setText(checklist_summary(self.s.get("ebird_region_label", ""), birds, others))
-            self.applied.emit()
-
-        def fail(msg):
-            self.btn.setEnabled(True)
-            self.info.setText(f"Checklist download failed: {msg}")
-        run_bg(self, lambda: download_checklists(snapshot, sel), done, fail)
-
-
 # ---------------------------------------------------------------- install offline AI later
 
 class InstallOfflineDialog(QDialog):
@@ -466,62 +369,6 @@ class WelcomeDialog(QDialog):
 
 # ---------------------------------------------------------------- ask at the start
 
-class LocationDialog(QDialog):
-    """Shown before sorting when there is no GPS in the photos and no area chosen."""
-
-    def __init__(self, s: dict, parent=None):
-        super().__init__(parent)
-        self.s = s
-        self.setWindowTitle("Where were these photos taken?")
-        self.resize(640, 520)
-        v = QVBoxLayout(self)
-        msg = QLabel("These photos have no GPS position. Telling Vaanam roughly where you shot stops it from "
-                     "picking a look-alike bird or mammal from another continent. Pick a rough area, or a precise "
-                     "country / state / national park below. Bird and mammal lists for it download when you sort.")
-        msg.setWordWrap(True)
-        v.addWidget(msg)
-        self.list = QListWidget()
-        for label in PRESETS:
-            self.list.addItem(label)
-        v.addWidget(self.list, 1)
-        if s.get("ebird_api_key"):
-            v.addWidget(QLabel("Or precisely (from eBird):"))
-            self.picker = RegionPicker(s)
-            self.picker.load_countries()
-            self.picker.changed.connect(self.list.clearSelection)
-            v.addWidget(self.picker)
-        else:
-            self.picker = None
-            hint = QLabel("Tip: add a free eBird API key in the Species checklists panel to pick any state or "
-                          "national park and get official eBird bird lists. Mammal lists need no key.")
-            hint.setWordWrap(True); hint.setStyleSheet("color: gray")
-            v.addWidget(hint)
-        self.dont_ask = QCheckBox("Don't ask again (you can still set the area in the bottom panel)")
-        v.addWidget(self.dont_ask)
-        bb = QDialogButtonBox()
-        self.ok = bb.addButton("Use this area", QDialogButtonBox.AcceptRole)
-        bb.addButton("Continue without a filter", QDialogButtonBox.RejectRole)
-        bb.accepted.connect(self._accept)
-        bb.rejected.connect(self.reject)
-        v.addWidget(bb)
-        self.list.itemDoubleClicked.connect(lambda _i: self._accept())
-
-    def _accept(self):
-        sel = self.picker.selection() if self.picker else None
-        if sel is None and self.list.currentItem() is not None and self.list.currentItem().isSelected():
-            sel = {"preset": self.list.currentItem().text()}
-        if sel is None:
-            self.list.setFocus()
-            return
-        apply_selection(self.s, sel)
-        self.accept()
-
-    def done(self, r):
-        if self.dont_ask.isChecked():
-            self.s["ask_location"] = False
-        super().done(r)
-
-
 # ---------------------------------------------------------------- review panel
 
 class _ImageSignals(QObject):
@@ -570,77 +417,3 @@ def subject_crop(img, box, margin: float = 0.6, min_side: int = 480):
     return img.crop((int(left), int(top), int(left + cw), int(top + ch)))
 
 
-class ReviewPanel(QWidget):
-    """Shows the selected photo (with the detected subject boxed) and lets you change its folder."""
-    edit = Signal(str, str)      # action, value  (dest/<folder>, focus/keeper|reject)
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.pic = QLabel("Preview a folder, then click a row to see the photo here.")
-        self.pic.setAlignment(Qt.AlignCenter)
-        self.pic.setMinimumSize(380, 280)
-        self.pic.setStyleSheet("background: #222; color: #aaa")
-        self.info = QLabel(""); self.info.setWordWrap(True)
-        self.dest = QComboBox(); self.dest.setEditable(True); self.dest.setInsertPolicy(QComboBox.NoInsert)
-        self.dest.setToolTip("Pick a folder, or type e.g.  Birds/Malabar Grey Hornbill (Ocyceros griseus)")
-        b_move = QPushButton("Send here")
-        b_keep = QPushButton("Keeper"); b_rej = QPushButton("Reject"); b_rev = QPushButton("Needs Review")
-        b_move.clicked.connect(lambda: self.edit.emit("dest", self.dest.currentText().strip()))
-        b_keep.clicked.connect(lambda: self.edit.emit("focus", "keeper"))
-        b_rej.clicked.connect(lambda: self.edit.emit("focus", "reject"))
-        b_rev.clicked.connect(lambda: self.edit.emit("dest", "_Needs_Review"))
-        r1 = QHBoxLayout(); r1.addWidget(self.dest, 1); r1.addWidget(b_move)
-        r2 = QHBoxLayout(); r2.addWidget(b_keep); r2.addWidget(b_rej); r2.addWidget(b_rev)
-        v = QVBoxLayout(self); v.setContentsMargins(0, 0, 0, 0)
-        v.addWidget(self.pic, 1); v.addWidget(self.info); v.addLayout(r1); v.addLayout(r2)
-        self.controls = [self.dest, b_move, b_keep, b_rej, b_rev]
-        self._signals = _ImageSignals()
-        self._signals.ready.connect(self._image_ready)
-        self._current = ""
-        self._pixmap = None
-        self.set_enabled(False)
-
-    def set_enabled(self, on: bool):
-        for w in self.controls:
-            w.setEnabled(on)
-
-    def set_folders(self, folders: list[str]):
-        cur = self.dest.currentText()
-        self.dest.clear()
-        self.dest.addItems(folders)
-        self.dest.setEditText(cur)
-
-    def show_items(self, items, editable: bool):
-        self.set_enabled(editable and bool(items))
-        if not items:
-            self.pic.setText("Click a row to see the photo here."); self._pixmap = None
-            self.info.setText("")
-            return
-        it = items[0]
-        d = it.decision
-        extra = f"   (+{len(items) - 1} more selected - buttons change all of them)" if len(items) > 1 else ""
-        focus = f"   Focus: {it.focus}{' (best of burst)' if it.best else ''}" if it.focus else ""
-        self.info.setText(f"<b>{it.raw.path.name}</b>{extra}<br>{d.folder}  -  {d.confidence:.0%}  -  {d.reason}{focus}")
-        from .sorter import base_folder
-        self.dest.setEditText(base_folder(d.folder) if d.folder else "")
-        self._current = str(it.raw.path)
-        self.pic.setText("Loading...")
-        QThreadPool.globalInstance().start(_ImageJob(it.raw.path, it.box, self._signals))
-
-    def _image_ready(self, path, qimg):
-        if path != self._current:
-            return
-        if qimg.isNull():
-            self.pic.setText("Could not show this RAW file.")
-            self._pixmap = None
-            return
-        self._pixmap = QPixmap.fromImage(qimg)
-        self._scale()
-
-    def _scale(self):
-        if self._pixmap is not None:
-            self.pic.setPixmap(self._pixmap.scaled(self.pic.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
-
-    def resizeEvent(self, e):
-        super().resizeEvent(e)
-        self._scale()

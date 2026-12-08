@@ -218,3 +218,15 @@ def test_saved_list_round_trip_keeps_weights(tmp_path, monkeypatch):
     d = location.load_cached("area_k", max_age_days=0)
     assert d.weight("A b") == AREA and d.info["month"] == 2
     assert json.loads((tmp_path / "area_k.json").read_text())["weights"] == {"a b": AREA}
+
+
+def test_place_without_its_country_finds_it_again(tmp_path, monkeypatch):
+    """A place chosen in the old place box: its country is looked up, never the previous place's."""
+    s = {"place": "Masai Mara", "place_point": [-1.5, 35.1], "place_cc": "", "place_country": "", "trip_month": 8}
+    svc, _calls = _svc(tmp_path, monkeypatch, s)
+    hits = [{"name": "Maasai Mara, Narok, Kenya", "short": "Maasai Mara", "lat": -1.49, "lng": 35.14, "cc": "KE",
+             "country": "Kenya"},
+            {"name": "Mara, Tanzania", "short": "Mara", "lat": -1.8, "lng": 34.0, "cc": "TZ", "country": "Tanzania"}]
+    monkeypatch.setattr(geo, "search", lambda text, **k: hits)
+    spec = svc.area_spec()
+    assert spec["cc"] == "KE" and spec["country"] == "Kenya" and s["place_cc"] == "KE"

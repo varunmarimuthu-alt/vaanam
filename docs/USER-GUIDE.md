@@ -94,7 +94,7 @@ Also:
 * **Ctrl+Z** takes back your last correction (again and again);
 * bursts show as **stacks** (click the badge or press S to open one);
 * **Zoom** (Z) shows the animal at 100 % in the loupe; **Compare** (C) puts 2-4 photos side by side;
-* the filter bar: All, Unsure, Birds, Mammals, Best, Rejected; the search box also finds Tamil names;
+* *Show:* All, Unsure, Birds, Mammals, Best, Rejected; the search box also finds Tamil names;
 * species new for your life list have a green **NEW** badge;
 * the bottom line shows the stage, done / total, speed and time left; the Activity panel opens when
   something went wrong (Ctrl+L any time).

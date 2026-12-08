@@ -53,11 +53,6 @@ SCENE_PROMPTS = {
 }
 
 
-def _pick_device(pref: str) -> str:   # kept for older callers; see accel.setup()
-    from .. import accel
-    return accel.setup(pref)["device"]
-
-
 class OfflineEngine(Engine):
     name = "offline"
 
