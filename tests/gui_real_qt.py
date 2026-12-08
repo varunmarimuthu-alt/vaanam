@@ -135,13 +135,15 @@ w.rv_photos._more(0)                                 # "More photos": six of the
 w.rv_photos.set_typed("Pied Kingfisher", "Ceryle rudis")   # the 🔎 next to a typed name
 shot("6b-review-more-and-typed")
 assert w.rv_photos.rows[0]["lines"][1].isVisible() and w.rv_photos.rows[3]["box"].isVisible()
-assert len(w.rv_photos.rows[0]["photos"]) == 6
+assert len(w.rv_photos.rows[0]["photos"]) == 6 and len(w.rv_photos.rows[3]["photos"]) == 3
+assert w.rv_photos.typed == ("Pied Kingfisher", "Ceryle rudis")
 from wildsort.gui_extras import PhotoViewer, SpeciesPhotosDialog  # noqa: E402
 pv = PhotoViewer(w.rv_photos.rows[0]["photos"], 0, "Common Kingfisher", w)
 pv.step(1); pv.step(-2); assert pv.i == 5
 pv.resize(900, 700); pv.show(); app.processEvents(); pv.grab().save(str(out / "6c-photo-large.png")); pv.close()
 refphotos.resolve = lambda q, *a, **k: ("Ceryle rudis", "Pied Kingfisher")
 dlg = SpeciesPhotosDialog("Pied Kingfisher", w); dlg._found(("Ceryle rudis", "Pied Kingfisher"))
+assert len(dlg.photos.rows[3]["photos"]) == 3, dlg.photos.typed
 dlg.show(); app.processEvents(); dlg.grab().save(str(out / "6d-see-photos.png")); dlg.close()
 assert not [m for m in sys.modules if "QtWebEngine" in m], "a web browser engine was loaded"
 w._review_end()

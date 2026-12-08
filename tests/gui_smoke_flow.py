@@ -130,7 +130,7 @@ rv = next(i for i in plan.items if i.raw.path.name == "tiger_010.CR3")
 sorter.set_destination(rv, "_Needs_Review", w.s)
 w._review_start(); assert w._reviewing and w._rv_queue == [rv]
 w.rv_photos.show_guesses([("Tiger", "Panthera tigris", 0.6, "mammal")], w._tamil)
-w.rv_photos.set_typed("Leopard", "Panthera pardus"); w.rv_photos.set_state("Panthera pardus", "none")
+w.rv_photos.set_typed("leopard", None); w.rv_photos.set_typed("Leopard", "Panthera pardus"); w.rv_photos.set_state("Panthera pardus", "none")
 w.rv_photos._more(0); assert "Panthera tigris" in w.rv_photos.expanded
 w._review_skip()                                                 # Skip: goes to Unclear and rejects
 assert rv.decision.folder == UNCLEAR_FOLDER and rv.decision.status == "unclear" and not w._reviewing

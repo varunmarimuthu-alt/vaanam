@@ -2263,9 +2263,7 @@ class MainWindow(QMainWindow):
         name = self.rv_name.currentText().strip()
         if not name:
             return
-        self.rv_photos.set_typed(name, "")
-        self.rv_photos.rows[3]["state"].setText("Looking the name up…")
-        self.rv_photos.rows[3]["state"].setVisible(True)
+        self.rv_photos.set_typed(name, None)
         from . import refphotos
         from .gui_widgets import run_bg
 

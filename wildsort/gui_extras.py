@@ -693,6 +693,7 @@ class GuessPhotos(QWidget):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.addWidget(scroll)
         self._tamil = lambda s: ""
+        self.typed_label = "You typed:  "
 
     # -- what to show
     def show_guesses(self, guesses, tamil=lambda s: ""):
@@ -701,8 +702,9 @@ class GuessPhotos(QWidget):
         self.states = {k: v for k, v in self.states.items() if v != "offline"}   # offline: try again now
         self.refresh()
 
-    def set_typed(self, sci, common):
-        """The species you typed, in the fourth row (sci "" = not found)."""
+    def set_typed(self, common, sci):
+        """The species you typed, in the fourth row: its English name (or what you typed) and its scientific
+        name ("" = not found, None = still looking it up)."""
         self.typed = (common, sci)
         self.refresh()
 
@@ -735,7 +737,7 @@ class GuessPhotos(QWidget):
             common, sci, score, _ = e
             row["sci"], row["name"] = sci, common or sci
             ta = self._tamil(sci) if sci else ""
-            label = f"{i + 1}.  " if i < 3 else "You typed:  "
+            label = f"{i + 1}.  " if i < 3 else self.typed_label
             row["title"].setText(f"<b>{label}{html.escape(common or sci or '')}</b>"
                                  + (f"&nbsp;&nbsp;{score:.0%}" if score is not None else "")
                                  + (f"<br><span style='font-size:115%'>{html.escape(ta)}</span>" if ta else "")
@@ -755,7 +757,9 @@ class GuessPhotos(QWidget):
                     lab.setPixmap(QPixmap()); lab.setText(""); lab.setToolTip("")
             row["lines"][1].setVisible(n > 3)
             st = self.states.get(sci, "")
-            if i == 3 and not sci:
+            if i == 3 and sci is None:
+                msg = "Looking the name up…"
+            elif i == 3 and not sci:
                 msg = "No species of that name found on iNaturalist - check the spelling."
             elif not self.enabled:
                 msg = "Reference photos are switched off (Options menu)."
@@ -812,11 +816,11 @@ class SpeciesPhotosDialog(QDialog):
         self.photos = GuessPhotos(self, pickable=False)
         self.photos.head.setText(f"Photos of {query}")
         self.photos._tamil = tamil
+        self.photos.typed_label = ""
         self.photos.more.connect(lambda sci: self._fetch([sci]))
         close = QPushButton("Close"); close.clicked.connect(self.accept)
         v.addWidget(self.photos, 1); v.addWidget(close, 0, Qt.AlignRight)
-        self.photos.set_typed(query, "")
-        self.photos.rows[3]["state"].setText("Looking the name up…")
+        self.photos.set_typed(query, None)
         from .gui_widgets import run_bg
         from . import refphotos
         run_bg(self, lambda: refphotos.resolve(query), self._found)
