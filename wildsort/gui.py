@@ -1259,7 +1259,7 @@ class MainWindow(QMainWindow):
         v.addWidget(Section("Folders", fw, True))
         v.addStretch(1)
         scroll = QScrollArea(); scroll.setObjectName("rightScroll"); scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame); scroll.setWidget(body); scroll.setMinimumWidth(220)
+        scroll.setFrameShape(QFrame.NoFrame); scroll.setWidget(body); scroll.setMinimumWidth(250)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.right_scroll = scroll
         self._update_folder_actions()
