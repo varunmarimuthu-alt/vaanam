@@ -4,7 +4,7 @@ window wider than the screen (which is what clipped the edges in 0.18). Port of 
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
-from PySide6.QtWidgets import QLayout, QSizePolicy, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLayout, QSizePolicy, QWidget
 
 PAD = 12      # the same gaps everywhere: panel edge -> content
 GAP = 8       # between controls
@@ -86,3 +86,50 @@ def flow_bar(object_name: str = "leftPanel") -> tuple[QWidget, FlowLayout]:
     sp.setHeightForWidth(True)
     w.setSizePolicy(sp)
     return w, lay
+
+
+class WrapCheck(QWidget):
+    """A check box whose text wraps onto more lines in a narrow panel (a plain QCheckBox keeps its text on
+    one line and makes the whole panel at least that wide). Same calls as a QCheckBox."""
+
+    def __init__(self, text: str, parent=None):
+        super().__init__(parent)
+        self.box = QCheckBox()
+        self.label = QLabel(text)
+        self.label.setWordWrap(True)
+        self.label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.label.setMinimumWidth(60)
+        self.label.mousePressEvent = lambda _e: self.box.toggle()
+        h = QHBoxLayout(self); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(6)
+        h.addWidget(self.box, 0, Qt.AlignTop); h.addWidget(self.label, 1)
+        self.toggled = self.box.toggled
+        sp = QSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+        sp.setHeightForWidth(True)
+        self.setSizePolicy(sp)
+
+    def isChecked(self):
+        return self.box.isChecked()
+
+    def setChecked(self, on):
+        self.box.setChecked(on)
+
+    def setToolTip(self, tip):          # on the box and its text (where the pointer is)
+        self.box.setToolTip(tip); self.label.setToolTip(tip)
+
+    def setText(self, text):
+        self.label.setText(text)
+
+    def text(self):
+        return self.label.text()
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, w):
+        return max(self.box.sizeHint().height(), self.label.heightForWidth(max(w - 26, 40)))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        w = e.size().width()
+        if isinstance(w, int) and w > 0:          # tall enough for every wrapped line of the text
+            self.setMinimumHeight(self.heightForWidth(w))

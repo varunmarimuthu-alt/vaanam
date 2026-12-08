@@ -304,7 +304,7 @@ def test_xmp_merge_keeps_existing_data(tmp_path):
     flat, hier = xmp.keywords_for(d, focus="keeper", best=True)
     created, prev = xmp.write_keywords(p, flat, hier)
     out = p.read_text(encoding="utf-8")
-    assert not created and prev.decode("utf-8") == LR_XMP
+    assert not created and prev.decode("utf-8").replace("\r\n", "\n") == LR_XMP   # (Windows writes \r\n)
     for kw in ("Kabini 2026", "Common Kingfisher", "Alcedo atthis", "Wildlife|Birds|Common Kingfisher|Alcedo atthis",
                "Vaanam|Focus|Sharp", "Best of burst"):
         assert kw in out

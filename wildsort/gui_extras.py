@@ -474,9 +474,13 @@ class _RefJob(QRunnable):
     def run(self):
         try:
             from . import refphotos
-            self.signals.done.emit(refphotos.fetch(self.names))
+            n = refphotos.fetch(self.names)
         except Exception:
-            self.signals.done.emit(0)
+            n = 0
+        try:
+            self.signals.done.emit(n)
+        except RuntimeError:
+            pass                       # the window closed meanwhile
 
 
 def reference_icon(scientific: str):
@@ -685,6 +689,9 @@ def fetch_sets_bg(names, on_done):
             n = refphotos.fetch_sets(names)
         except Exception:
             n = 0
-        sig.done.emit(n)
+        try:
+            sig.done.emit(n)
+        except RuntimeError:
+            pass                       # the window closed meanwhile
     threading.Thread(target=work, daemon=True, name="vaanam-refphotos").start()
     return sig
