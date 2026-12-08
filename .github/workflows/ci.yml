@@ -37,11 +37,15 @@ jobs:
         run: python -m pip install -r requirements-core.txt pytest ruff cryptography
       - name: Lint
         run: ruff check --select F,E9 --ignore F811 wildsort tests tools
+      - name: Fonts for the offscreen window (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo "QT_QPA_FONTDIR=C:\\Windows\\Fonts" >> "$GITHUB_ENV"
       - name: Tests (the window with the real Qt included)
         env:
           QT_QPA_PLATFORM: offscreen
           VAANAM_SCREENSHOTS: ${{ github.workspace }}/screenshots
-        run: python -m pytest -q -ra
+        run: python -m pytest -q -ra -s tests/test_gui_real_qt.py && python -m pytest -q -ra
       - name: Screenshots of the window
         if: always()
         uses: actions/upload-artifact@v4

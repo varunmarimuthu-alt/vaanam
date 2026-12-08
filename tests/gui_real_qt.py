@@ -39,6 +39,14 @@ def shot(name, size=(1600, 1000)):
     w.show()
     for _ in range(5):
         app.processEvents()
+    for sc in (w.left_scroll, w.right_scroll):          # as a person would see it: scrolled to the start
+        sc.horizontalScrollBar().setValue(0)
+    app.processEvents()
+    # what is cut off: the widest thing inside each side panel compared with the panel itself
+    for label, sc in (("left", w.left_scroll), ("right", w.right_scroll)):
+        need, have = sc.widget().minimumSizeHint().width(), sc.viewport().width()
+        if need > have:
+            print(f"CLIPPED {name} {label}: content needs {need}px, panel shows {have}px")
     w.grab().save(str(out / f"{name}.png"))
 
 

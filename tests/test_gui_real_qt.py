@@ -20,3 +20,4 @@ def test_main_window_with_real_qt(tmp_path):
     r = subprocess.run([sys.executable, str(here / "gui_real_qt.py")], env=env, capture_output=True, text=True,
                        timeout=600)
     assert "REAL QT OK" in r.stdout, r.stdout[-3000:] + r.stderr[-6000:]
+    print("\n".join(x for x in r.stdout.splitlines() if x.startswith("CLIPPED")))
