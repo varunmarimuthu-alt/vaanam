@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.20.2 - 2026-12-08 - fixes the crashes of 0.20.0 / 0.20.1
+* **Fixed: Vaanam closed suddenly ("Windows fatal exception: access violation")**, often right after a folder
+  finished loading or Tamil names / place suggestions / reference photos arrived. Results of background
+  jobs were handled in the background thread itself, which redrew the window from the wrong thread. They
+  now always go back to the window's thread first. (Found in the error logs Varun sent - thank you.)
+* A test on real Windows now checks this on every change, so it cannot come back unnoticed.
+* After updating, a crash of an older version is no longer reported again at the first start.
+* If you choose not to close a Vaanam that is still running, it is no longer mistaken for a crash later.
+
 ## 0.20.1 - 2026-12-08 - Vaanam on GitHub
 * Vaanam now lives in a GitHub repository. Every change is tested automatically on Windows and Linux with the
   real window (screenshots included), and releases - the signed installer, the Linux edition and the signed

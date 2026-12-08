@@ -21,7 +21,7 @@ ANY = "(whole area)"
 class Task(QObject):
     """Runs a plain function in a background thread."""
     done = Signal(object)
-    failed = Signal(str)
+    failed = Signal(object)     # (object, like Relay.fire: Qt cannot connect a str signal to an object signal)
 
     def __init__(self, fn):
         super().__init__()
@@ -37,17 +37,36 @@ class Task(QObject):
 _running: set = set()
 
 
+class Relay(QObject):
+    """Runs a callback in the window's thread, whichever thread sends to it.
+
+    0.20.0 crashed ("Windows fatal exception: access violation") because a plain Python function connected
+    to a signal that is emitted in a background thread runs IN that background thread - so the window was
+    redrawn from the wrong thread. A Relay lives in the window's thread and is connected with a queued
+    connection, so the callback always runs there."""
+    fire = Signal(object)
+
+    def __init__(self, fn):
+        super().__init__()
+        self.fn = fn
+        self.fire.connect(self._call, Qt.QueuedConnection)
+
+    def _call(self, value):
+        self.fn(value)
+
+
 def run_bg(parent, fn, on_done, on_fail=None):
+    """Run fn() in a background thread; on_done(result) / on_fail(message) run in the window's thread."""
     th = QThread(parent)
     task = Task(fn)
     task.moveToThread(th)
+    ok, bad = Relay(on_done), Relay(on_fail or (lambda _m: None))   # created here: in the window's thread
     th.started.connect(task.run)
-    task.done.connect(on_done)
-    if on_fail:
-        task.failed.connect(on_fail)
+    task.done.connect(ok.fire)
+    task.failed.connect(bad.fire)
     task.done.connect(th.quit)
     task.failed.connect(th.quit)
-    pair = (th, task)
+    pair = (th, task, ok, bad)
     _running.add(pair)
     th.finished.connect(lambda: _running.discard(pair))
     th.start()

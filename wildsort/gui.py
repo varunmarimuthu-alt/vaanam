@@ -3283,7 +3283,7 @@ def run() -> int:
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     from . import APP_DIR, errorlog
     errorlog.setup(__version__)              # the error log runs all the time (user_data/Error logs)
-    prev = errorlog.mark_running()
+    prev = errorlog.mark_running(__version__)
     # (0.19 loaded Qt WebEngine / Chromium here for a built-in browser; it crashed on some PCs and then
     #  stopped Vaanam from starting. Vaanam no longer uses it.)
     app = QApplication(sys.argv)
@@ -3305,8 +3305,10 @@ def run() -> int:
             if ans == QMessageBox.Yes:
                 errorlog.end_process(pid)
             else:
-                errorlog.mark_closed()
+                errorlog.restore_marker(prev)     # the other Vaanam keeps running; it is not a crash
                 return 0
+        elif prev.get("version") != __version__:
+            prev = None          # a crash of an older version (fixed since): not reported again after updating
         else:
             crashed = errorlog.last_crash_text()
             errorlog.log.warning("The previous run did not close normally.%s",
@@ -3321,7 +3323,7 @@ def run() -> int:
                              f"{errorlog.today_file()}")
         return 1
     w.show()
-    if prev and not errorlog.pid_alive(int(prev.get("pid") or 0)):
+    if prev and not errorlog.pid_alive(int(prev.get("pid") or 0)) and prev.get("version") == __version__:
         QTimer.singleShot(800, lambda: w._after_crash(crashed))
     rc = app.exec()
     errorlog.mark_closed()

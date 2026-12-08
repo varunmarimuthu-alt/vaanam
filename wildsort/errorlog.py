@@ -100,7 +100,7 @@ def activity(msg: str) -> None:
 
 # ---------------------------------------------------------------- did the last run end normally?
 
-def mark_running() -> dict | None:
+def mark_running(version: str = "") -> dict | None:
     """Write the start marker. Returns the previous marker if Vaanam did not close normally."""
     import json
     prev = None
@@ -110,11 +110,20 @@ def mark_running() -> dict | None:
         prev = None
     try:
         MARKER.parent.mkdir(parents=True, exist_ok=True)
-        MARKER.write_text(json.dumps({"pid": os.getpid(), "started": time.time(),
+        MARKER.write_text(json.dumps({"pid": os.getpid(), "started": time.time(), "version": version,
                                       "exe": sys.executable}), encoding="utf-8")
     except OSError:
         pass
     return prev
+
+
+def restore_marker(prev: dict) -> None:
+    """Leave the marker of the Vaanam that is still running (this start was cancelled)."""
+    import json
+    try:
+        MARKER.write_text(json.dumps(prev), encoding="utf-8")
+    except OSError:
+        pass
 
 
 def mark_closed() -> None:

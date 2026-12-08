@@ -674,14 +674,17 @@ class GuessPhotos(QWidget):
 
 
 class _SetSignals(QObject):
-    done = Signal(int)
+    done = Signal(object)        # object: it is relayed to Relay.fire(object)
 
 
 def fetch_sets_bg(names, on_done):
     """Download the review photos of these species in a background thread (never blocks the window)."""
     import threading
+    from .gui_widgets import Relay
     sig = _SetSignals()
-    sig.done.connect(on_done)
+    relay = Relay(on_done)              # on_done must run in the window's thread, not in the download thread
+    sig.done.connect(relay.fire)
+    sig._relay = relay
 
     def work():
         try:

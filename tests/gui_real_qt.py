@@ -27,6 +27,37 @@ QInputDialog.getItem = staticmethod(lambda *a, **k: ("", False))
 QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: "")
 QDesktopServices.openUrl = staticmethod(lambda *a, **k: True)
 
+# 0.20.0 crashed (access violation) because background results were handled IN the background thread.
+# Every background helper must hand its result to the window's thread:
+from PySide6.QtCore import QEventLoop, QThread, QTimer  # noqa: E402
+from wildsort import refphotos  # noqa: E402
+from wildsort.gui_extras import fetch_sets_bg  # noqa: E402
+from wildsort.gui_widgets import run_bg  # noqa: E402
+
+seen = {}
+
+
+def _wait(key):
+    loop = QEventLoop()
+    t = QTimer(); t.timeout.connect(lambda: key in seen and loop.quit()); t.start(20)
+    QTimer.singleShot(10000, loop.quit)
+    loop.exec()
+
+
+run_bg(None, lambda: 42, lambda v: seen.update(bg=(v, QThread.currentThread() == app.thread())))
+_wait("bg")
+assert seen.get("bg") == (42, True), f"run_bg callback ran in the wrong thread: {seen}"
+run_bg(None, lambda: 1 / 0, lambda v: None, lambda m: seen.update(fail=QThread.currentThread() == app.thread()))
+_wait("fail")
+assert seen.get("fail") is True, f"run_bg failure callback ran in the wrong thread: {seen}"
+real_fetch = refphotos.fetch_sets
+refphotos.fetch_sets = lambda names, *a, **k: 3
+_keep = fetch_sets_bg(["A b"], lambda n: seen.update(sets=(n, QThread.currentThread() == app.thread())))
+_wait("sets")
+refphotos.fetch_sets = real_fetch
+assert seen.get("sets") == (3, True), f"photo download callback ran in the wrong thread: {seen}"
+print("THREADS OK")
+
 g = runpy.run_path(str(here / "gui_smoke_flow.py"), run_name="__main__")
 w, gui, plan = g["w"], g["gui"], g["plan"]
 
