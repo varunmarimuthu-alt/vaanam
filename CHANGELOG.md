@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.20.3 - 2026-12-08 - review: photos only, no browser
+* **Review shows photos, not a web browser.** Beside the photo you are reviewing, each of the AI's three
+  guesses has three photos of that species (from iNaturalist, downloaded once and kept), its English, Tamil
+  and scientific names and a *This one* button. Nothing opens or embeds a web browser any more.
+* **Click a photo to see it large** (← → for the other photos of that species). **More photos** adds three
+  more of a species.
+* **Type a name and press 🔎**: photos of that species appear as a fourth row, with *File as this species*.
+  English or scientific names both work.
+* *Wrong species?* for a folder: **See photos** shows the typed species in a small window instead of opening
+  your browser.
+* Photos of the current photo's guesses load first, each row as soon as its species arrives; then those of
+  the next few photos. If you are offline the row says so, and it is tried again with the next photo.
+
 ## 0.20.2 - 2026-12-08 - fixes the crashes of 0.20.0 / 0.20.1
 * **Fixed: Vaanam closed suddenly ("Windows fatal exception: access violation")**, often right after a folder
   finished loading or Tamil names / place suggestions / reference photos arrived. Results of background
