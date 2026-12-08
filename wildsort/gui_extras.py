@@ -147,6 +147,9 @@ class SpeciesGallery(QListWidget):
         self._icons: dict[str, QIcon] = {}
         self.itemClicked.connect(lambda it: self.open_folder.emit(it.data(Qt.UserRole) or ""))
 
+    def card_size(self) -> QSize:
+        return QSize(self.COVER + 16, int(self.COVER * 0.72) + 88)
+
     def fill(self, rows) -> None:
         self.clear()
         self._by_key = {}
@@ -154,6 +157,7 @@ class SpeciesGallery(QListWidget):
         for folder, common, sci, tamil, n, cover in rows:
             text = "\n".join(x for x in (common or sci, tamil, sci if common else "", f"{n} photo(s)") if x)
             item = QListWidgetItem(text)
+            item.setSizeHint(self.card_size())
             item.setData(Qt.UserRole, folder)
             item.setToolTip(folder)
             try:
@@ -175,6 +179,7 @@ class SpeciesGallery(QListWidget):
         pool = QThreadPool.globalInstance()
         for path, text, cover, tip in cards:
             item = QListWidgetItem(text)
+            item.setSizeHint(self.card_size())      # picture + four lines of text, always (never only the picture)
             item.setData(Qt.UserRole, path)
             item.setToolTip(tip)
             try:

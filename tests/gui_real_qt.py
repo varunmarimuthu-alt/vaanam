@@ -200,6 +200,9 @@ w.nav = gui.NavHistory()
 w._navigate("")
 assert w.stack.currentIndex() == 4 and w.gallery.count() == 3, w.gallery.count()   # photos here, Day 1, Day 2
 shot("9a-explorer-photo-folder")
+r0 = w.gallery.visualItemRect(w.gallery.item(0))
+print("CARD", w.gallery.item(0).text().replace("\n", " | "), r0.width(), r0.height())
+assert r0.height() > 150, f"card too small: {r0.width()}x{r0.height()}"
 w._navigate("Day 1")
 assert w.stack.currentIndex() == 1 and w.model.rowCount() >= 1
 assert w.filter_combo.count() >= 5 and w.nav_back.isEnabled()
