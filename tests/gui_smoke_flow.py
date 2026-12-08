@@ -194,4 +194,70 @@ w._report_problem()
 w.worker = pw; w._last_start = ("preview", False, None, "same", "")
 w._failed("The worker process stopped unexpectedly (exit code 3).")
 pw.fail_kind = "cancelled"; w._failed("Stopped.")
+# ---- 0.21 setup wizard (keys once, photos, place + month with spelling forgiven, list, options, begin)
+import PySide6  # noqa: E402
+STUB = "qtstub" in (PySide6.__file__ or "")
+
+
+def ok(cond, msg=""):
+    """Checks that need real widgets (text boxes, pages) - with the real Qt only (gui_real_qt.py)."""
+    if not STUB:
+        assert cond, msg
+
+
+from wildsort import gui_setup  # noqa: E402
+from wildsort.location import Checklist  # noqa: E402
+ws = dict(w.s); ws.update(keys_asked=False, welcome_done=False, setup_done=False, last_input=str(tmp),
+                          place="", place_point=[], trip_month=0)
+engines = [("offline", "This PC (offline AI)"), ("hybrid", "This PC + cloud for unsure photos")]
+wz = gui_setup.SetupWizard(ws, w, engines, cloud=True)
+assert wz.names == ["keys", "folders", "place", "list", "options", "ready"]
+wz.k_ebird.setText("EBIRDKEY"); wz.go(1)
+assert ws["keys_asked"]
+ok(ws["ebird_api_key"] == "EBIRDKEY" and wz.current() == "folders", (ws.get("ebird_api_key"), wz.current()))
+wz.f_in.setText(str(tmp)); wz.go(1); ok(wz.current() == "place", wz.current())
+THATTEKAD = {"name": "Thattekad Bird Sanctuary, Kerala, India", "short": "Thattekad Bird Sanctuary",
+             "lat": 10.13, "lng": 76.68, "country": "India", "cc": "IN", "state": "Kerala", "kind": "locality",
+             "radius_km": 30, "source": "OpenStreetMap"}
+wz.place.line.setText("Thatekad")
+wz.place.set_hits([THATTEKAD], typed="Thatekad")
+wz.place._row(0)
+assert wz.place.chosen["cc"] == "IN"
+wz.month.setCurrentIndex(1)
+wz.no_place.setChecked(False)
+wz._commit("place")
+ok(ws["trip_month"] == 1, ws["trip_month"])
+assert ws["place"].startswith("Thattekad") and ws["place_point"] == [10.13, 76.68] and ws["place_cc"] == "IN"
+assert ws["place_radius_km"] == 30 and ws["recent_places"][0].startswith("Thattekad")
+built = Checklist("area_x", "Thattekad", {"bird"}); built.info = {"in_season": 3, "month": 1, "season": "Dec–Feb"}
+worldlists.build_now = lambda s, log=print: (log("downloading"), built)[1]
+wz._enter_list(); wz._build_list()
+wz._commit("options"); wz._enter_ready()
+ok(ws["engine"] in ("offline", "hybrid"), ws["engine"])
+wz.no_place.setChecked(True); wz._commit("place"); ok(ws["place"] == "" and ws["place_point"] == [])
+wz.go(1); wz.go(1); wz.go(1); wz.go(1)
+wz2 = gui_setup.SetupWizard(dict(ws), w, engines)
+assert wz2.names[0] == "folders"                                   # keys asked once only
+w.s.update(engine="gemini", gemini_api_key="")
+w._keys = lambda first_run=False: None
+assert not w._keys_if_needed()
+w.s.update(engine="offline"); assert w._keys_if_needed()
+w._setup(ask_keys=False); w._update_session(); w._apply_settings_to_widgets()
+w._toggle_left(True); w._toggle_left(False)
+# ---- 0.21 disk space, review photos deleted after Finalise (species index kept)
+w._update_disk(); w._disk_info(); w._after_finalise()
+# ---- 0.21 explorer over the photo folder before Identify; the filters are a dropdown
+w.plan = None; w._last_plan = None; w._sorted_view = False
+for it, sd in zip(plan.items, ["", "Day 1", "Day 1", "Day 2/Evening"]):
+    it.src_dir = sd
+tree = w._input_tree()
+assert sorted(tree) == ["", "Day 1", "Day 2", "Day 2/Evening"] and len(tree["Day 2"]) == 1
+w.nav = gui.NavHistory(); w._navigate("")
+assert w._current_folder == "" and w._input_mode()
+w._navigate("Day 1"); ok(w.model.filter_folder == "src:Day 1", w.model.filter_folder)
+w._navigate("" + gui.FILES_HERE); ok(w.model.filter_folder == "src=", w.model.filter_folder)
+w._nav_upwards(); assert w._current_folder == ""
+w._navigate("Day 2/Evening"); w._nav_back(); w._nav_forward(); w._update_nav()
+w._set_filter(key="bird"); w._set_filter(key="all")
+w.plan = w._last_plan = plan; w._sorted_view = True                  # back to the sorted folders
 print("GUI SMOKE OK")

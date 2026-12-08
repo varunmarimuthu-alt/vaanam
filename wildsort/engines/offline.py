@@ -272,14 +272,46 @@ class OfflineEngine(Engine):
                         t.common = entry[1]
 
 
-OFF_LIST_WEIGHT = 0.25     # a species never recorded in your countries needs ~4x the evidence
+OFF_LIST_WEIGHT = 0.2      # a species on none of the lists needs ~5x the evidence (the AI is the fallback)
 
 
 def soft_list(taxa, checklist) -> str:
-    """Broad location use: species on your countries' lists are preferred, the others are not ruled out.
-    Re-weights `taxa` in place (best first) and returns a note when the winner is not on the list."""
+    """The place's species list as a hint, never a wall: species recorded there in the trip's season are
+    preferred, those recorded there at other times or only elsewhere in the country less so, the others least.
+    Re-weights `taxa` in place (best first) and returns a note when the winner is not expected there."""
     if not taxa or checklist is None:
         return ""
+    cats = set(getattr(checklist, "categories", ()) or ())
+    weigh = getattr(checklist, "weight", None)
+    total = sum(t.score for t in taxa)
+    w_of = []
+    for t in taxa:
+        if t.category not in cats:
+            w = 1.0
+        elif weigh is not None:
+            w = weigh(t.scientific)
+        else:
+            w = 1.0 if " ".join(t.scientific.split()[:2]).lower() in checklist.species else 0.0
+        w_of.append(w)
+        t.score *= max(w, OFF_LIST_WEIGHT) if w < 1.0 else 1.0
+    rest = max(0.0, 1.0 - total) * 0.6                  # the classes below the top few
+    z = sum(t.score for t in taxa) + rest
+    if z > 0:
+        for t in taxa:
+            t.score = min(1.0, t.score / z)
+    order = sorted(range(len(taxa)), key=lambda i: taxa[i].score, reverse=True)
+    taxa[:] = [taxa[i] for i in order]
+    w0 = w_of[order[0]]
+    if w0 >= 1.0 or taxa[0].category not in cats:
+        return ""
+    label = getattr(checklist, "label", "") or "your area"
+    info = getattr(checklist, "info", None) or {}
+    from ..location import AREA, COUNTRY
+    if w0 >= AREA and info.get("month"):
+        return f"recorded around {label} but not usually in {info.get('season', 'this season')} - please check"
+    if w0 >= COUNTRY and info.get("in_season") is not None:
+        return f"not recorded around {label} (only elsewhere in {info.get('country_name') or 'the country'}) - please check"
+    return f"not on the {label} list - please check"
     cats = set(getattr(checklist, "categories", ()) or ())
     total = sum(t.score for t in taxa)
     on = []

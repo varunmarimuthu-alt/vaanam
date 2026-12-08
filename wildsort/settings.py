@@ -90,6 +90,17 @@ DEFAULTS: dict = {
     "text_scale": 1.0,                # text size in the window: 0.9 - 1.3
     "reference_photos": True,         # download iNaturalist reference photos of look-alike guesses
     "region_hint": "",                # e.g. "Karnataka" or "South India" (also told to cloud engines)
+    # ---- 0.21: where and when - the place typed in the setup (spelling forgiven) and the month of the trip
+    "trip_month": 0,                  # 1-12; 0 = any month. The month either side counts too (migrants)
+    "place_cc": "",                   # the place's country code (eBird / ISO), e.g. "IN"
+    "place_country": "",              # its country, e.g. "India" (the fallback list)
+    "place_radius_km": 40,            # how far around the place its species list reaches
+    "recent_areas": [],               # the places (+ month) whose lists are refreshed every week
+    "setup_at_start": True,           # the step-by-step setup opens when Vaanam starts
+    "setup_done": False,              # the setup has been finished once (keys are not asked again)
+    "keys_asked": False,              # the keys page of the setup was shown (asked once, then only if needed)
+    "show_left_panel": False,         # the old settings panel on the left (View menu); hidden in the workflow
+    "clear_review_photos": True,      # delete the downloaded photos of each guess after Finalise
     "gps_radius_km": 150,
     "checklist_taxa": ["bird", "mammal", "reptile", "amphibian"],
     "species_filter_file": "",        # optional hand-made list; replaces the automatic checklist

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.21.0 - 2026-12-08 - setup step by step, place and month, file explorer
+* **A step-by-step setup when Vaanam starts** (and File > New sorting session, Ctrl+N): your keys (eBird,
+  Gemini or Claude - asked only the first time), the photo folder and where the sorted folders go, where and
+  when the photos were taken, the species list for that place, a few options, then *Begin identification?*.
+  The settings panel on the left is gone from the workflow (View > Settings panel brings it back); a line at
+  the top shows the folder, place and month, with *Change…*.
+* **Type the place freely - spelling mistakes are fine.** "Thatekad" finds Thattekad ("Did you mean ...?"),
+  with OpenStreetMap's typo-tolerant search and iNaturalist's places; offline, your earlier places are matched.
+* **The month of the trip counts, and so do migrants.** The species list of the place is built from what was
+  recorded around it in that month and the months either side (so arriving and leaving migrants are
+  included), then what was recorded there at other times (and eBird's list of the district with an eBird
+  key), then the country's list as the fallback - and the AI after that. The cloud AI is told the month too.
+* **No more continent-wide lists** - they let look-alikes from far away win. Only lists of the place and its
+  country are used, always as a hint: strong evidence from the AI still wins, with a note to check.
+* **Species index**: the lists of your places and their countries are kept in Vaanam, refreshed once a week
+  when it starts, and never deleted.
+* **Disk space**: the status bar shows how much space Vaanam uses (click it for the details). The photos of
+  each guess downloaded for review are deleted after Finalise; *Tools > Disk space* deletes them (or the
+  preview cache) at any time.
+* **The main area is a file explorer** with back, forward and up and the path to click: before Identify it
+  shows your photo folder and its subfolders, after it the species folders. The filter buttons are now a
+  *Show:* dropdown next to the search box.
+* A cloud-only AI without its key asks for the key when you press Identify (and only then).
+
 ## 0.20.3 - 2026-12-08 - review: photos only, no browser
 * **Review shows photos, not a web browser.** Beside the photo you are reviewing, each of the AI's three
   guesses has three photos of that species (from iNaturalist, downloaded once and kept), its English, Tamil

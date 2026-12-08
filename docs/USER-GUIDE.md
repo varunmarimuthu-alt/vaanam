@@ -27,39 +27,45 @@ Online only. On a PC without a graphics card the AI can use and with a modest pr
 *light mode* by itself (1 keyframe per burst, smaller previews - about twice as fast); if the graphics card
 fails, it continues on the processor. More settings > Speed > Performance lets you choose.
 
-## 2. First start
+## 2. The setup, step by step
 
-One page asks for what Vaanam needs: your **photo folder**, **where you shot** (suggestions appear as you type), **which AI**, and
-the **cloud AI key** (Gemini - free - or Claude; optional, but it gives unsure photos a second opinion).
-The eBird key (free) adds official bird lists and more Tamil names. Change keys any time: *More > API keys*.
+Vaanam starts with a short setup (again any time with *File > New sorting session*, Ctrl+N, or *Change…*
+at the top of the window):
+
+1. **Keys** - eBird (bird lists of the place, free), and Gemini (free) or Claude for a cloud second opinion
+   on unsure photos. Asked only the first time; change them under *Options > Keys*. Later a key is asked
+   for only if the AI you chose needs one.
+2. **Photos** - your RAW folder, and where the sorted folders go (default: *Vaanam Sorted* inside it).
+3. **Where and when** - type the region freely (a sanctuary, park, town or district). Spelling mistakes are
+   fine: "Thatekad" finds Thattekad and asks *Did you mean ...?*. Pick the place, then the **month** of the
+   trip. The GPS stored in photos is not used.
+4. **Species list** - built for that place and month: the species recorded around it in that month and the
+   months either side (so migrants arriving or leaving count), those recorded there at other times of year
+   (plus eBird's list of the district with an eBird key), and the country's list as the fallback. Only a
+   hint: species in season are preferred, the AI decides - a species on no list can still be identified.
+   The lists are kept in Vaanam (*Tools > Species lists*), refreshed once a week and never deleted.
+5. **Options** - which AI, Copy (originals untouched) / Move / Keywords only, Lightroom keywords, life list,
+   Tamil names, and deleting the comparison photos after Finalise.
+6. **Ready** - *Begin identification*.
+
+The old settings panel on the left is hidden; *View > Settings panel* shows it.
 
 ## 3. Sorting a shoot - four steps
 
 The bar under the top bar shows where you are: **1 Identify > 2 Check species folders > 3 Review unsure >
-4 Finalise.** Every panel can be resized by dragging the bars between them (also the one above the
-Activity panel); Vaanam remembers the sizes.
+4 Finalise**, and on the right the photo folder, place and month. Every panel can be resized by dragging the
+bars between them; Vaanam remembers the sizes.
 
-The left panel:
-
-1. **Photos** - your RAW folder, and where the sorted folders go (default: *Vaanam Sorted* inside it).
-2. **Where were they taken?** - type the place (e.g. *Thattekad*); matching places appear as you type.
-   Vaanam uses the **whole continent's** species list for it (Thattekad: Asia; Masai Mara: Africa;
-   Pantanal: South America), plus eBird's list for the whole country (with an eBird key). The lists are
-   large on purpose and only guide the AI - a species missing from them can still be identified. With no
-   place, the world list is used. Vaanam keeps every continent's list and the world list inside the app
-   and refreshes them **once a week** in the background when it starts (*Tools > Species lists*;
-   *Options > Update species lists now*), so a sort never waits for a download. The GPS stored in photos
-   is not used.
-3. **Identify** - *This PC*, *This PC + cloud for unsure photos*, *Gemini* or *Claude*, and the cloud key.
-4. **Output** - Copy (originals untouched), Move, or Keywords only; Lightroom keywords; life list.
+The main area is a **file explorer**: back, forward and up (Alt+Left / Alt+Right / Alt+Up) and the path
+to click. Before Identify it shows your photo folder and its subfolders; after, the species folders.
+*Show:* (all photos, unsure, birds, mammals, best, rejected) and the search box sit on the same bar.
 
 **1 Identify.** Vaanam groups the bursts by capture time, identifies them one after another, and gives every
 burst frame a quick look for a clear animal. Frames with only a wing, an animal cut off at the edge, a speck
 or nothing at all go to **Unclear and rejects**. The folders appear as cards while it works.
 
-**2 Check species folders.** The main area is a folder explorer: Needs review, Unclear and rejects, Birds,
-Mammals... each with its best photo. Open a group, then a species to see its photos. Use the arrows (or
-Alt+Left / Alt+Right / Backspace) to go back, forward and up. If a folder is the wrong species, press
+**2 Check species folders.** The explorer shows Needs review, Unclear and rejects, Birds, Mammals... each
+with its best photo. Open a group, then a species to see its photos. If a folder is the wrong species, press
 **Wrong species? Re-identify** on the right: pick one of three species the AI also considered (with
 reference photos; *See photos* shows photos of a typed name), press *Ask the AI again* (it looks without any location limit), or type the name. All
 photos in the folder change together.
@@ -105,6 +111,9 @@ More settings.
 * **Life List** - every species you have photographed, where and when; year and trip lists; a map of your
   sightings; export to eBird.
 * **Trip report** - a web page of the shoot to share: each species with its best photo and names.
+* **Disk space** - the status bar shows how much space Vaanam uses; click it (or *Tools > Disk space*) for the
+  parts and to delete the review photos or the preview cache. The review photos are deleted after Finalise
+  anyway; the species index is never deleted.
 * **Light theme / text size** - More settings > Appearance.
 * **Logo** - click the logo at the top left to change the logo and colours.
 * **benchmark.bat** - measures where the time goes on your computer.

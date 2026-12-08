@@ -139,7 +139,13 @@ def matches(it, key: str, text: str, folder: str, tamil=None) -> bool:
         "burst": d.status != "pending" and not it.keyframe, "mine": d.engine == "you",
     }.get(key, True)
     if ok and folder:
-        ok = d.folder == folder or d.folder.startswith(folder + "/")
+        if folder.startswith("src="):          # the photo folder itself (before Identify): exactly this folder
+            ok = getattr(it, "src_dir", "") == folder[4:]
+        elif folder.startswith("src:"):        # this folder of the photo folder and its subfolders
+            sd, f = getattr(it, "src_dir", ""), folder[4:]
+            ok = not f or sd == f or sd.startswith(f + "/")
+        else:
+            ok = d.folder == folder or d.folder.startswith(folder + "/")
     if ok and text:
         t = text.lower()
         ok = t in it.raw.path.name.lower() or t in d.folder.lower() or t in (d.common or "").lower() \

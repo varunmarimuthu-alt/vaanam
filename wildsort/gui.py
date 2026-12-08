@@ -17,7 +17,7 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QObject, QSize, QThread, QTimer, Qt, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractItemView, QAbstractSpinBox, QApplication, QButtonGroup, QCheckBox, QComboBox, QCompleter, QDialog,
+    QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QCompleter, QDialog,
     QDialogButtonBox, QDockWidget, QInputDialog, QMenu, QRadioButton, QSizePolicy,
     QDoubleSpinBox, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListView,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
@@ -439,6 +439,7 @@ def _stack_form(*rows, margins=(12, 10, 12, 12)) -> QWidget:
     return w
 
 
+FILES_HERE = "//files"     # explorer: "the photos directly in this folder" (before Identify)
 START_PAGE = 19          # the start page is shown again once for 0.19 (it now asks for the cloud key)
 
 
@@ -608,9 +609,12 @@ class MainWindow(QMainWindow):
         self._busy(False)
         if self.input.text().strip():
             QTimer.singleShot(200, self._load_folder)
-        if int(self.s.get("start_page_seen", 0) or 0) < START_PAGE:
-            QTimer.singleShot(400, self._first_run)
-        QTimer.singleShot(2500, self._update_lists)     # the world's species lists: refreshed once a week
+        self.left_scroll.setVisible(bool(self.s.get("show_left_panel", False)))   # the setup asks instead
+        self._update_session()
+        if self.s.get("setup_at_start", True) or not (self.s.get("setup_done") or self.s.get("welcome_done")):
+            QTimer.singleShot(400, self._setup)
+        QTimer.singleShot(2500, self._update_lists)     # your places' species lists: refreshed once a week
+        QTimer.singleShot(4000, self._update_disk)      # how much disk space Vaanam uses
 
     def _restore_splits(self):
         """Panel sizes from last time (or sensible ones), always fitted to this window."""
@@ -707,7 +711,71 @@ class MainWindow(QMainWindow):
         self.step_note.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         h.addSpacing(GAP)
         h.addWidget(self.step_note, 1)
+        # this session in one line - photos, place, month - and the setup one click away
+        self.session_label = QLabel(""); self.session_label.setObjectName("dim")
+        self.session_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.session_label.setTextFormat(Qt.RichText)
+        self.btn_session = QToolButton(); self.btn_session.setText("Change…"); self.btn_session.setObjectName("crumb")
+        self.btn_session.setToolTip("Photos, place, month, species list and options - the setup (Ctrl+N)")
+        self.btn_session.clicked.connect(lambda: self._setup(ask_keys=False))
+        h.addWidget(self.session_label, 1)
+        h.addWidget(self.btn_session)
         return bar
+
+    def _update_session(self):
+        import html
+        from .geo import MONTHS
+        s = self.s
+        folder = Path(s.get("last_input") or "").name or "no photo folder"
+        month = int(s.get("trip_month") or 0)
+        place = (s.get("place") or "").split(",")[0] or "no place"
+        when = MONTHS[month - 1][:3] if month else "any month"
+        self.session_label.setText(f"📁 {html.escape(folder)}  ·  📍 {html.escape(place)}  ·  {when}")
+        self.session_label.setToolTip(f"Photos: {s.get('last_input') or '-'}\nSorted into: "
+                                      f"{s.get('output_folder') or 'Vaanam Sorted inside the photo folder'}\n"
+                                      f"Place: {s.get('place') or 'none (the AI alone)'}\nMonth: "
+                                      f"{MONTHS[month - 1] if month else 'any'}")
+
+    def _setup(self, ask_keys=None):
+        """The step-by-step setup: keys (first time), photos, place and month, species list, options, begin."""
+        if self._thread is not None and self._thread.isRunning():
+            self.status.setText("Wait for the current job to finish (or Stop it) before a new session.")
+            return
+        from .gui_setup import SetupWizard
+        engines = []
+        for i in range(self.engine.count()):
+            item = self.engine.model().item(i)
+            if item is None or item.isEnabled():
+                engines.append((self.engine.itemData(i), self.engine.itemText(i)))
+        try:
+            dlg = SetupWizard(self.s, self, engines, cloud=self.cloud_ok, ask_keys=ask_keys)
+        except Exception:
+            self._log(traceback.format_exc())
+            return
+        dlg.exec()
+        self.s.update(welcome_done=True, first_run_done=True, start_page_seen=START_PAGE)
+        settings.save(self.s)
+        self._apply_settings_to_widgets()
+        if dlg.begin:
+            QTimer.singleShot(50, lambda: self._start("preview"))
+
+    def _apply_settings_to_widgets(self):
+        """After the setup: the (hidden) settings panel and the window follow what was chosen."""
+        s = self.s
+        changed = self.input.text().strip() != (s.get("last_input") or "")
+        self.input.setText(s.get("last_input", ""))
+        self.output.setText(s.get("output_folder", ""))
+        self.recursive.blockSignals(True); self.recursive.setChecked(bool(s.get("include_subfolders")))
+        self.recursive.blockSignals(False)
+        self.transfer.setCurrentIndex(max(0, self.transfer.findData(transfer_mode(s))))
+        self.tag.setChecked(bool(s.get("write_xmp", True))); self.life.setChecked(bool(s.get("life_list")))
+        self._sync_region()
+        self._grey_cloud_engines()
+        self.engine.setCurrentIndex(max(self.engine.findData(s.get("engine", "offline")), 0))
+        self._update_key_state()
+        self._update_session()
+        if self.input.text().strip() and (changed or not self.model.all):
+            self._load_folder(force=True)
 
     def _update_steps(self):
         if not hasattr(self, "step_btns"):
@@ -716,7 +784,7 @@ class MainWindow(QMainWindow):
         unsure = sum(1 for i in self.model.all if i.decision.status == "review") if plan is not None else 0
         finalised = plan is not None and bool(getattr(plan, "finalised", False))
         if plan is None:
-            states, note = ["active", "", "", ""], "Choose the photo folder and the place on the left, then Identify."
+            states, note = ["active", "", "", ""], "Press Identify (or Change… to choose the photos, place and month)."
         elif finalised:
             states, note = ["done", "done", "done", "done"], "Finalised. Corrections still move the sorted files."
         elif self._reviewing:
@@ -860,26 +928,6 @@ class MainWindow(QMainWindow):
     def _build_centre(self):
         w = QWidget()
         v = QVBoxLayout(w); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(0)
-        # filter bar (wraps onto a second line when narrow)
-        fb, h = flow_bar()
-        self.filter_bar = fb
-        lab = QLabel("Filter"); lab.setObjectName("dim"); h.addWidget(lab)
-        self.chips = QButtonGroup(self); self.chips.setExclusive(True)
-        for key, name in FILTERS:
-            b = QPushButton(name); b.setObjectName("chip"); b.setCheckable(True)
-            b.setProperty("fkey", key)
-            b.setToolTip(FILTER_TIPS.get(key, ""))
-            if key == "all":
-                b.setChecked(True)
-            self.chips.addButton(b)
-            h.addWidget(b)
-        self.chips.buttonClicked.connect(lambda b: self._set_filter(key=b.property("fkey")))
-        self.search = QLineEdit(); self.search.setPlaceholderText("\U0001F50E  species (English / Tamil) or file…")
-        self.search.setMinimumWidth(170); self.search.setMaximumWidth(260)
-        self.search.textChanged.connect(lambda t: self._set_filter(text=t))
-        h.addWidget(self.search)
-        v.addWidget(fb)
-
         # explorer bar: back / forward / up and where you are (like a file explorer)
         nb = QWidget(); nb.setObjectName("navBar")
         nh = QHBoxLayout(nb); nh.setContentsMargins(PAD, 4, PAD, 4); nh.setSpacing(4)
@@ -896,8 +944,23 @@ class MainWindow(QMainWindow):
         self.crumb_lay.setSpacing(2)
         self.crumbs.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         nh.addWidget(self.crumbs, 1)
+        # what to show (was a strip of filter buttons) and a search box - on the same bar, like an explorer
+        self.filter_combo = QComboBox(); self.filter_combo.setObjectName("filterCombo")
+        for key, name in FILTERS:
+            self.filter_combo.addItem("Show: " + ("All photos" if key == "all" else name), key)
+            self.filter_combo.setItemData(self.filter_combo.count() - 1, FILTER_TIPS.get(key, ""), Qt.ToolTipRole)
+        self.filter_combo.setToolTip("Which photos to show in this folder")
+        self.filter_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.filter_combo.setMinimumContentsLength(16)
+        self.filter_combo.currentIndexChanged.connect(
+            lambda _i: self._set_filter(key=self.filter_combo.currentData() or "all"))
+        nh.addWidget(self.filter_combo)
+        self.search = QLineEdit(); self.search.setPlaceholderText("\U0001F50E  species (English / Tamil) or file…")
+        self.search.setMinimumWidth(120); self.search.setMaximumWidth(240)
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(lambda t: self._set_filter(text=t))
+        nh.addWidget(self.search)
         self.nav_bar = nb
-        nb.setVisible(False)
         v.addWidget(nb)
         # what is in the open species folder, in plain words: names + how many photos and bursts
         self.folder_head = QLabel(""); self.folder_head.setObjectName("folderHead")
@@ -926,7 +989,8 @@ class MainWindow(QMainWindow):
         self.grid.setItemDelegate(self.delegate)
         self.grid.selectionModel().selectionChanged.connect(lambda *_: self._selection_changed())
         self.grid.doubleClicked.connect(lambda _i: self._show_loupe())
-        self.empty = QLabel("Choose your photo folder on the left (1  Photos).\nThe photos appear here; then press Identify.")
+        self.empty = QLabel("Choose your photos with File > New sorting session (Ctrl+N).\n"
+                            "The photo folder opens here like a file explorer; then press Identify.")
         self.empty.setAlignment(Qt.AlignCenter); self.empty.setObjectName("dim"); self.empty.setWordWrap(True)
         self.loupe = LoupeView()
         self.stack = QStackedWidget()
@@ -994,14 +1058,35 @@ class MainWindow(QMainWindow):
         leaf = path.split("/")[-1] if path else "Sorted"
         return {REVIEW_FOLDER: "Needs review", UNCLEAR_FOLDER: "Unclear and rejects"}.get(leaf, leaf.lstrip("_"))
 
+    def _input_mode(self) -> bool:
+        """Before Identify the explorer shows the photo folder itself; after, the sorted folders."""
+        return self.plan is None and self._last_plan is None and not getattr(self, "_sorted_view", False)
+
+    def _input_tree(self):
+        """The photo folder and its subfolders -> the RAW files in each (subfolders included)."""
+        root = Path(self.input.text().strip() or ".")
+        tree: dict[str, list] = {"": []}
+        for it in self.model.all:
+            sd = getattr(it, "src_dir", None)
+            if sd is None:
+                try:
+                    sd = Path(it.raw.path).parent.relative_to(root).as_posix()
+                except ValueError:
+                    sd = ""
+                sd = "" if sd == "." else sd
+                it.src_dir = sd
+            tree[""].append(it)
+            parts = [x for x in sd.split("/") if x]
+            for i in range(1, len(parts) + 1):
+                tree.setdefault("/".join(parts[:i]), []).append(it)
+        return tree
+
     def _tree(self):
+        if self._input_mode():
+            return self._input_tree()
         return folder_tree(self.model.all, lambda f: base_folder(f, self.s))
 
     def _go_folders(self):
-        if self.plan is None and self._last_plan is None:
-            self.status.setText("Press Identify first - the species folders appear here as they are found.")
-            self.view_folders.setChecked(False)
-            return
         if self._reviewing:
             self._review_end()
         self._navigate(self.nav.current or "", record=self.nav.current is None)
@@ -1010,8 +1095,11 @@ class MainWindow(QMainWindow):
         """Open a folder: groups (Birds, Mammals...) show their folders as cards, a species shows its photos."""
         path = path or ""
         tree = self._tree()
-        if path not in tree:
+        files_of = path[:-len(FILES_HERE)] if path.endswith(FILES_HERE) else None
+        if path not in tree and files_of is None:
             path = ""
+        if self._input_mode():
+            return self._navigate_input(path, tree, files_of, record)
         if record:
             self.nav.go(path)
         else:
@@ -1033,7 +1121,38 @@ class MainWindow(QMainWindow):
         self._update_folder_actions()
         self._mark_folder_in_list(path)
 
+    def _navigate_input(self, path, tree, files_of, record):
+        """Before Identify: the photo folder like a file explorer - its subfolders as cards, then the photos."""
+        if record:
+            self.nav.go(path)
+        else:
+            self.nav.current = path
+        self._current_folder = path
+        self.nav_bar.setVisible(True)
+        self.folder_head.setVisible(False)
+        for b in (self.view_folders, self.view_grid, self.view_loupe):
+            b.setChecked(b is self.view_folders)
+        kids = children(tree, path) if files_of is None else []
+        if files_of is not None or not kids:
+            self.model.set_filter(None, None, ("src=" + files_of) if files_of is not None else ("src:" + path))
+            self.stack.setCurrentIndex(1 if self.model.all else 0)
+            self._update_counts(); self._selection_changed()
+        else:
+            cards = []
+            here = [it for it in tree.get(path, []) if getattr(it, "src_dir", "") == path]
+            if here:
+                cards.append((path + FILES_HERE, f"Photos in this folder\n{len(here)} RAW file{'s' if len(here) != 1 else ''}", here[0], ""))
+            for child in kids:
+                members = tree[child]
+                cards.append((child, f"{child.split('/')[-1]}\n{len(members)} RAW file{'s' if len(members) != 1 else ''}", members[0], child))
+            self.gallery.fill_cards(cards)
+            self.stack.setCurrentIndex(4)
+        self._update_nav()
+        self._update_folder_actions()
+
     def _fill_explorer(self, tree=None, path=None):
+        if self._input_mode():
+            return self._navigate(self._current_folder, record=False)
         from .tripreport import _cover
         tree = tree if tree is not None else self._tree()
         path = self._current_folder if path is None else path
@@ -1058,6 +1177,9 @@ class MainWindow(QMainWindow):
     def _update_folder_head(self, tree=None):
         """Above the photos of a folder: its names and '24 photos: 3 bursts + 2 single shots'."""
         import html
+        if self._input_mode():
+            self.folder_head.setVisible(False)
+            return
         tree = tree if tree is not None else self._tree()
         path = self._current_folder
         items = tree.get(path) or []
@@ -1087,15 +1209,22 @@ class MainWindow(QMainWindow):
             if item.widget() is not None:          # hide first: deleteLater alone left it drawn for a moment
                 item.widget().hide()
                 item.widget().deleteLater()
-        parts = [p for p in self._current_folder.split("/") if p]
+        cur = self._current_folder
+        files = cur.endswith(FILES_HERE)
+        cur = cur[:-len(FILES_HERE)] if files else cur
+        parts = [p for p in cur.split("/") if p]
+        inp = self._input_mode()
+        root = ("\U0001F4C1 " + (Path(self.input.text().strip()).name or "Photos")) if inp else "Sorted"
         for i in range(len(parts) + 1):
             target = "/".join(parts[:i])
             b = QToolButton(); b.setObjectName("crumb")
-            b.setText(self._folder_display(target) if i else "Sorted")
+            b.setText((target.split("/")[-1] if inp else self._folder_display(target)) if i else root)
             b.clicked.connect(lambda _c=False, t=target: self._navigate(t))
             self.crumb_lay.addWidget(b)
-            if i < len(parts):
+            if i < len(parts) or files:
                 sep = QLabel("›"); sep.setObjectName("dim"); self.crumb_lay.addWidget(sep)
+        if files:
+            lab = QLabel("photos here"); lab.setObjectName("dim"); self.crumb_lay.addWidget(lab)
         self.crumb_lay.addStretch(1)
 
     def _nav_back(self):
@@ -1109,7 +1238,10 @@ class MainWindow(QMainWindow):
             self._navigate(p, record=False)
 
     def _nav_upwards(self):
-        up = NavHistory.up(self._current_folder)
+        cur = self._current_folder
+        if cur.endswith(FILES_HERE):
+            return self._navigate(cur[:-len(FILES_HERE)])
+        up = NavHistory.up(cur)
         if up is not None:
             self._navigate(up)
 
@@ -1123,7 +1255,7 @@ class MainWindow(QMainWindow):
         self._current_folder = ""
         for b in (self.view_folders, self.view_grid, self.view_loupe):
             b.setChecked(b is self.view_grid)
-        self.nav_bar.setVisible(False)
+        self.nav_bar.setVisible(True)
         self.folder_head.setVisible(False)
         self.model.set_filter(None, None, "")
         if self.model.all:
@@ -1302,8 +1434,13 @@ class MainWindow(QMainWindow):
         self.btn_log.setToolTip("The Activity log: details of the run (Ctrl+L)")
         sb.addWidget(self.status, 1)
         self.lists_label = QLabel(""); self.lists_label.setObjectName("dim")
-        self.lists_label.setToolTip("Vaanam keeps the species lists of every continent and refreshes them once "
-                                    "a week, in the background")
+        self.lists_label.setToolTip("Vaanam keeps the species lists of your places and their countries and "
+                                    "refreshes them once a week, in the background")
+        self.disk_label = _ClickLabel(""); self.disk_label.setObjectName("dim")
+        self.disk_label.setCursor(Qt.PointingHandCursor)
+        self.disk_label.setToolTip("Disk space used by Vaanam - click for details and to free space")
+        self.disk_label.clicked.connect(self._disk_info)
+        sb.addPermanentWidget(self.disk_label)
         sb.addPermanentWidget(self.lists_label)
         sb.addPermanentWidget(self.summary)
         sb.addPermanentWidget(self.bar_lab)
@@ -1372,6 +1509,8 @@ class MainWindow(QMainWindow):
             return a
 
         f = mb.addMenu("&File")
+        act(f, "New sorting session…", lambda: self._setup(ask_keys=False), shortcut="Ctrl+N",
+            tip="Photos, place and month, species list, options - step by step")
         act(f, "Open photo folder…", lambda: self._pick(self.input), shortcut="Ctrl+O",
             tip="Choose the folder with your RAW photos")
         act(f, "Sort into folder…", lambda: self._pick(self.output), tip="Where the sorted folders go")
@@ -1411,6 +1550,8 @@ class MainWindow(QMainWindow):
         act(v, "Up one folder", self._nav_upwards, key="Alt+Up")
         v.addSeparator()
         act(v, "Activity panel", self.btn_log.toggle, key="Ctrl+L")
+        act(v, "Settings panel (left)", self._toggle_left, checkable=True,
+            checked=bool(self.s.get("show_left_panel", False)))
         theme = v.addMenu("Theme")
         g = QActionGroup(self); g.setExclusive(True)
         self.theme_actions = {}
@@ -1431,7 +1572,8 @@ class MainWindow(QMainWindow):
         act(tl, "Life List…", self._life_list, tip="Year and trip lists, map, eBird export")
         act(tl, "Trip report…", self._trip_report)
         act(tl, "Corrections log…", self._learning_log, tip="What you corrected and what Vaanam learned")
-        act(tl, "Species lists…", self._lists_info, tip="The world's species lists kept in Vaanam")
+        act(tl, "Species lists…", self._lists_info, tip="The species lists of your places kept in Vaanam")
+        act(tl, "Disk space…", self._disk_info, tip="How much space Vaanam uses; delete the review photos")
         act(tl, "Error logs…", self._open_error_logs, tip="The error log (always on): one file per day")
 
         o = mb.addMenu("&Options")
@@ -1446,8 +1588,9 @@ class MainWindow(QMainWindow):
             a.triggered.connect(lambda _c=False, i=i: self.engine.setCurrentIndex(i))
             g3.addAction(a); eng.addAction(a); self.engine_actions.append(a)
         self.engine.currentIndexChanged.connect(self._sync_engine_menu)
-        act(o, "Cloud AI and eBird keys…", lambda: self._keys())
-        act(o, "Where the photos were taken…", self._focus_countries, tip="The place whose species lists guide the AI")
+        act(o, "Keys (eBird, Gemini, Claude)…", lambda: self._keys())
+        act(o, "Where and when the photos were taken…", lambda: self._setup(ask_keys=False),
+            tip="The place and month whose species lists guide the AI")
         o.addSeparator()
         act(o, "Show Tamil names", lambda on: self._toggle_setting("show_tamil_names", on), checkable=True,
             checked=bool(self.s.get("show_tamil_names", True)))
@@ -1466,7 +1609,7 @@ class MainWindow(QMainWindow):
             checkable=True, checked=bool(self.s.get("reference_photos", True)))
         o.addSeparator()
         act(o, "Update species lists now", lambda: self._update_lists(force=True),
-            tip="Download every continent's species list again (otherwise once a week)")
+            tip="Download your places' species lists again (otherwise once a week)")
         act(o, "Create a desktop shortcut", self._desktop_shortcut)
         act(o, "Logo and app icon…", self._logo_dialog)
         act(o, "More settings…", self._settings, tip="Confidence levels, bursts, focus check, speed, folder names")
@@ -1474,7 +1617,7 @@ class MainWindow(QMainWindow):
         h = mb.addMenu("&About")
         act(h, "User guide", lambda: self._open_doc("docs/USER-GUIDE.md"))
         act(h, "What's new", lambda: self._open_doc("CHANGELOG.md"))
-        act(h, "Show the start page again", self._first_run)
+        act(h, "Setup, step by step (with keys)…", lambda: self._setup(ask_keys=True))
         h.addSeparator()
         act(h, "Check for updates…", self._check_updates, tip="Look for a newer Vaanam on GitHub")
         act(h, "Report a problem…", self._report_problem,
@@ -1483,6 +1626,46 @@ class MainWindow(QMainWindow):
         act(h, "Licence (personal, non-commercial use)", lambda: self._open_doc("LICENSE"))
         act(h, "Third-party notices", lambda: self._open_doc("THIRD-PARTY-NOTICES.md"))
         act(h, "About Vaanam", self._about)
+
+    def _toggle_left(self, on):
+        self.s["show_left_panel"] = bool(on)
+        settings.save(self.s)
+        self.left_scroll.setVisible(bool(on) and not self._reviewing)
+
+    # ---- disk space
+    def _update_disk(self):
+        from . import storage
+        from .gui_widgets import run_bg
+
+        def done(u):
+            self._disk = u
+            self.disk_label.setText(f"Vaanam: {storage.human(u['total'])}  ")
+        run_bg(self, storage.usage, done, lambda _m: None)
+
+    def _disk_info(self):
+        from html import escape as html_escape
+
+        from . import storage
+        u = storage.usage()
+        self._disk = u
+        rows = "".join(f"<tr><td>{html_escape(name)}</td><td align=right>{storage.human(n)}</td></tr>"
+                       for _k, name, n, _f in u["parts"])
+        box = QMessageBox(self); box.setWindowTitle("Disk space used by Vaanam"); box.setTextFormat(Qt.RichText)
+        box.setText(f"<table cellspacing=6>{rows}<tr><td><b>Total</b></td><td align=right><b>"
+                    f"{storage.human(u['total'])}</b></td></tr></table>"
+                    "<p>The photos of each guess are downloaded for review and deleted after Finalise "
+                    "(Options in the setup). The species index is never deleted.</p>")
+        b_rev = box.addButton("Delete review photos", QMessageBox.ActionRole)
+        b_prev = box.addButton("Clear preview cache", QMessageBox.ActionRole)
+        box.addButton("Close", QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is b_rev:
+            n = storage.clear_review_photos()
+            self.status.setText(f"Review photos deleted - {storage.human(n)} freed.")
+        elif box.clickedButton() is b_prev:
+            n = storage.clear_previews()
+            self.status.setText(f"Preview cache cleared - {storage.human(n)} freed.")
+        self._update_disk()
 
     def _sync_engine_menu(self, i):
         for j, a in enumerate(getattr(self, "engine_actions", [])):
@@ -1528,8 +1711,8 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def _update_lists(self, force: bool = False):
-        """Every continent's species list (and the world list) kept in Vaanam: refreshed once a week in the
-        background at startup - a sort never waits for a download."""
+        """The species lists of your recent places (and their countries): refreshed once a week in the
+        background at startup - a sort never waits for a download. They are never deleted."""
         from . import worldlists
         if getattr(self, "_lists_busy", False):
             return
@@ -1561,9 +1744,7 @@ class MainWindow(QMainWindow):
             settings.save(self.s)
         self.lists_label.setText("")
         if res.get("updated"):
-            from . import worldlists
-            w = worldlists.world()
-            self.status.setText(f"Species lists updated ({len(w) if w else 0:,} species worldwide).")
+            self.status.setText(f"Species lists of your places updated ({res['updated']}).")
         elif res.get("failed"):
             self.status.setText("Species lists could not be updated (no internet?) - the saved ones are used.")
 
@@ -1579,9 +1760,13 @@ class MainWindow(QMainWindow):
             lines.append(f"<tr><td>{name}</td><td align=right>{n:,}</td><td>"
                          + ("not yet" if age is None else ("today" if age < 1 else f"{age:.0f} days ago"))
                          + "</td></tr>")
-        lines.append("</table><p>Birds, mammals, reptiles and amphibians from iNaturalist research-grade sightings "
-                     "(and eBird's world birds with an eBird key). Refreshed once a week when Vaanam starts; "
-                     "a place you type uses its continent's list - only a hint.</p>"
+        if not rows:
+            lines.append("<tr><td colspan=3>None yet - choose a place in the setup (Change… at the top).</td></tr>")
+        lines.append("</table><p>For each place: the species recorded around it in the trip's month and the "
+                     "months either side (migrants included), those recorded there at other times, eBird's list "
+                     "of the district (with an eBird key) and the country's list as the fallback - iNaturalist "
+                     "research-grade sightings. Only a hint: the AI decides. Refreshed once a week when Vaanam "
+                     "starts; never deleted.</p>"
                      + (f"<p style='color:gray'>Last full update: {datetime.fromtimestamp(when):%d %b %Y %H:%M}</p>"
                         if when else ""))
         box = QMessageBox(self); box.setWindowTitle("Species lists"); box.setTextFormat(Qt.RichText)
@@ -1726,6 +1911,9 @@ class MainWindow(QMainWindow):
             self.loader.clear_queue()
             self.model.set_items(items)
             self._after_items_changed()
+            self.nav = NavHistory()
+            self._sorted_view = False
+            self._navigate("")
             self.status.setText(f"{len(files)} RAW files in {folder}. Press Identify to identify them.")
         self.plan = None; self._last_plan = None
         run_bg(self, scan, done, lambda m: self.status.setText(f"Cannot read folder: {m}"))
@@ -2252,11 +2440,9 @@ class MainWindow(QMainWindow):
 
     def _review_layout(self, on: bool):
         """Review mode shows only the sorter and the guesses' photos: the side panels and bars step aside."""
-        for wdg in (self.left_scroll, self.right_scroll, self.filter_bar, self.toolbar, self.nav_bar,
-                    self.folder_head):
+        for wdg in (self.right_scroll, self.toolbar, self.nav_bar, self.folder_head):
             wdg.setVisible(not on)
-        if not on and not self._current_folder:
-            self.nav_bar.setVisible(self.plan is not None and self.stack.currentIndex() == 4)
+        self.left_scroll.setVisible(not on and bool(self.s.get("show_left_panel", False)))
 
     def _review_find(self):
         """The typed name's photos in the fourth row of the photo panel (name looked up on iNaturalist)."""
@@ -2646,8 +2832,22 @@ class MainWindow(QMainWindow):
             plan.finalised = True
             self.status.setText("Finalised." + self._learn_note(plan))
             self._update_steps()
+            self._after_finalise()
             return
         self._start("sort", use_plan=True)
+
+    def _after_finalise(self):
+        """The photos of each guess were only needed for review: delete them (the species index stays)."""
+        if not self.s.get("clear_review_photos", True):
+            return self._update_disk()
+        from . import storage
+        from .gui_widgets import run_bg
+
+        def done(n):
+            if n:
+                self._log(f"Review photos deleted after Finalise - {storage.human(n)} freed.")
+            self._update_disk()
+        run_bg(self, storage.clear_review_photos, done, lambda _m: None)
 
     def _learn(self, plan):
         if not self.s.get("learn_from_corrections", True):
@@ -2985,6 +3185,18 @@ class MainWindow(QMainWindow):
         self._update_key_state()
         self.engine.setCurrentIndex(max(self.engine.findData(self.s.get("engine", "offline")), 0))
 
+    def _keys_if_needed(self) -> bool:
+        """A cloud-only AI without its key: ask for the key now (the only time keys are asked after setup)."""
+        need = {"gemini": "gemini_api_key", "claude": "claude_api_key"}.get(self.s.get("engine", ""))
+        if not need or (self.s.get(need) or "").strip():
+            return True
+        self._keys()
+        if (self.s.get(need) or "").strip():
+            return True
+        QMessageBox.information(self, "Vaanam", "That AI needs its key. Add it under Options > Keys, or choose "
+                                               "'This PC (offline AI)' under Options > Identify with.")
+        return False
+
     def _sync_region(self):
         self.place_box.line.setText(self.s.get("place", ""))
         self.place_box._show_info()
@@ -3048,6 +3260,8 @@ class MainWindow(QMainWindow):
         if self._thread is not None and self._thread.isRunning():
             return
         self._collect()
+        if not self._keys_if_needed():
+            return
         if mode == "sort" and self.s["transfer"] == "none" and not self.s["write_xmp"]:
             QMessageBox.warning(self, "Vaanam", "Choose Copy or Move under Output > Files, and/or tick "
                                                   "'Write keywords to .xmp'.")
@@ -3067,6 +3281,7 @@ class MainWindow(QMainWindow):
             self.nav = NavHistory()
             self._current_folder = ""
             self._auto_nav = False
+            self._sorted_view = True            # the explorer now shows the species folders as they fill
         self._by_path = {os.path.normcase(str(Path(it.raw.path).resolve())): it for it in self.model.all}
         self._thread = QThread(self)
         self._last_start = (mode, use_plan, targets, scope, engine)
@@ -3169,6 +3384,7 @@ class MainWindow(QMainWindow):
         if mode == "sort":
             self._learn(plan)
             plan.finalised = True
+            self._after_finalise()
         self._busy(False)
         if mode == "sort":
             how = {"copy": "copied into", "move": "moved into", "none": "tagged; sorted folders in"}[transfer_mode(self.s)]

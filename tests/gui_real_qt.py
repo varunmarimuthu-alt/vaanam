@@ -82,7 +82,7 @@ def shot(name, size=(1600, 1000)):
     # what is cut off: the widest thing inside each side panel compared with the panel itself
     for label, sc in (("left", w.left_scroll), ("right", w.right_scroll)):
         need, have = sc.widget().minimumSizeHint().width(), sc.viewport().width()
-        if need > have:
+        if need > have and sc.isVisible():
             print(f"CLIPPED {name} {label}: content needs {need}px, panel shows {have}px")
             if name.startswith("1-"):
                 from PySide6.QtWidgets import QWidget
@@ -150,5 +150,62 @@ w._review_end()
 w._set_look(theme="light", scale=1.15)
 w._navigate("")
 shot("7-folders-light-large-text")
+
+# ---- 0.21: the setup, step by step
+from wildsort import gui_setup  # noqa: E402
+w._set_look(theme="dark", scale=1.0)
+ws = dict(w.s); ws.update(keys_asked=False, welcome_done=False, place="", place_point=[], trip_month=2,
+                          ebird_api_key="", last_input=str(g["tmp"]))
+engines = [(w.engine.itemData(i), w.engine.itemText(i)) for i in range(w.engine.count())]
+wz = gui_setup.SetupWizard(ws, w, engines, cloud=True)
+
+
+def wshot(name, page):
+    wz.show_page(wz.names.index(page))
+    wz.resize(760, 600); wz.show()
+    for _ in range(10):
+        app.processEvents()
+    wz.grab().save(str(out / f"{name}.png"))
+
+
+wshot("8a-setup-keys", "keys")
+wshot("8b-setup-photos", "folders")
+wz.stack.setCurrentIndex(wz.names.index("place"))
+wz.place.line.setText("Thatekad")
+wz.place.set_hits([g["THATTEKAD"], {**g["THATTEKAD"], "name": "Thattekad, Kothamangalam, Kerala, India",
+                                     "short": "Thattekad", "source": "iNaturalist"}], typed="Thatekad")
+assert "Did you mean" in wz.place.status.text(), wz.place.status.text()
+wz.month.setCurrentIndex(wz.month.findData(2))
+wshot("8c-setup-place-month", "place")
+assert wz._commit("place") and ws["trip_month"] == 2 and ws["place_cc"] == "IN"
+wz._list_built = None
+wz.show_page(wz.names.index("list"))            # starts building the list (a stand-in: no download)
+for _ in range(300):
+    if wz._list_built is not None:
+        break
+    app.processEvents(); QThread.msleep(10)
+assert wz._list_built is not None, "the species list was not built"
+wshot("8d-setup-species-list", "list")
+wshot("8e-setup-options", "options")
+wz._commit("options")
+wshot("8f-setup-ready", "ready")
+assert wz.b_next.text() == "Begin identification"
+wz.close()
+
+# ---- 0.21: the photo folder like a file explorer before Identify; the filters are a dropdown
+w.plan = None; w._last_plan = None; w._sorted_view = False
+for it, sd in zip(plan.items, ["", "Day 1", "Day 1", "Day 2/Evening"]):
+    it.src_dir = sd
+w.nav = gui.NavHistory()
+w._navigate("")
+assert w.stack.currentIndex() == 4 and w.gallery.count() == 3, w.gallery.count()   # photos here, Day 1, Day 2
+shot("9a-explorer-photo-folder")
+r0 = w.gallery.visualItemRect(w.gallery.item(0))
+print("CARD", w.gallery.item(0).text().replace("\n", " | "), r0.width(), r0.height())
+assert r0.height() > 150, f"card too small: {r0.width()}x{r0.height()}"
+w._navigate("Day 1")
+assert w.stack.currentIndex() == 1 and w.model.rowCount() >= 1
+assert w.filter_combo.count() >= 5 and w.nav_back.isEnabled()
+shot("9b-explorer-subfolder")
 w.close()
 print("REAL QT OK", out)
