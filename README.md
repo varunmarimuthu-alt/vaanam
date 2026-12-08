@@ -77,7 +77,7 @@ Settings if too many photos land in the wrong species folder; lower them if too 
 
 ## Install on Windows
 
-1. Run **`Vaanam-Setup-0.20.1.exe`**. It is signed (publisher "Vaanam") and checks the signed release inside
+1. Run **`Vaanam-Setup-0.20.2.exe`**. It is signed (publisher "Vaanam") and checks the signed release inside
    itself before installing anything (release key `8651 4316 0DE0 E85F CB2B F8EF 8DE3 3B08`).
    Windows SmartScreen may say "Windows protected your PC" because the certificate is not from a commercial
    certificate authority: click **More info > Run anyway**.
@@ -233,8 +233,8 @@ needed, use Smart Hybrid instead of a cloud-only engine, and on NVIDIA keep the 
 The Linux edition is the same app with the same choices as the Windows installer:
 
 ```
-tar xzf Vaanam-0.20.1-linux.tar.gz
-cd Vaanam-0.20.1
+tar xzf Vaanam-0.20.2-linux.tar.gz
+cd Vaanam-0.20.2
 ./install-linux.sh            # checks the signed release, shows this computer's hardware and a recommendation,
                               # asks for the folder (free space shown) and Hybrid / Online only
 ```
