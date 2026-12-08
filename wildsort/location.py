@@ -24,8 +24,11 @@ MAX_AGE_DAYS = 180
 USER_AGENT = "Vaanam (wildlife photo sorter)"
 
 
-CONTINENTS = {97389: "South America", 97391: "Europe", 97392: "Africa", 97393: "Oceania",
-              97394: "North America", 97395: "Asia"}       # iNaturalist place ids
+# how expected a species is, by the list it is on (the AI's guesses are weighted with these - nothing is ruled out)
+IN_SEASON = 1.0       # recorded around the place in the chosen month or the months either side (migrants too)
+AREA = 0.7            # recorded around the place, at other times of the year
+COUNTRY = 0.45        # recorded only elsewhere in the country (the fallback list)
+AREA_MIN = 40         # fewer species than this around a remote place: look further out once
 
 
 def _load_places() -> dict:
@@ -49,6 +52,16 @@ class Checklist:
     label: str
     categories: set[str] = field(default_factory=set)   # which groups are restricted
     species: dict[str, tuple[str, str, str]] = field(default_factory=dict)  # lower sci -> (sci, common, category)
+    weights: dict[str, float] = field(default_factory=dict)  # lower sci -> how expected it is (1 = in season there)
+    info: dict = field(default_factory=dict)                 # counts per tier etc., for the log and the app
+
+    def weight(self, scientific: str) -> float:
+        """1.0 recorded there in season, AREA there at other times, COUNTRY only elsewhere in the country,
+        0 on no list. Lists without tiers: 1.0 for every listed species."""
+        k = binomial(scientific).lower()
+        if k not in self.species:
+            return 0.0
+        return float(self.weights.get(k, 1.0))
 
     def __len__(self):
         return len(self.species)
@@ -60,13 +73,16 @@ class Checklist:
 
     def to_json(self) -> dict:
         return {"key": self.key, "label": self.label, "categories": sorted(self.categories),
-                "created": time.time(), "species": list(self.species.values())}
+                "created": time.time(), "species": list(self.species.values()), "weights": self.weights,
+                "info": self.info}
 
     @classmethod
     def from_json(cls, d: dict) -> "Checklist":
         c = cls(d["key"], d.get("label", d["key"]), set(d.get("categories", [])))
         for sci, common, cat in d.get("species", []):
             c.species[sci.lower()] = (sci, common, cat)
+        c.weights = {k: float(v) for k, v in (d.get("weights") or {}).items()}
+        c.info = dict(d.get("info") or {})
         return c
 
 
@@ -118,6 +134,7 @@ class LocationService:
         self._session = None
         self._eb = None
         self._eb_warned = False
+        self.refresh = False         # True: download again even if saved (the weekly refresh); saved kept on failure
 
     # ------------------------------------------------------------- network
     def _get(self, path: str, params: dict) -> dict:
@@ -150,24 +167,7 @@ class LocationService:
 
     def _download(self, key: str, label: str, area: dict) -> Checklist:
         c = Checklist(key, label, set(self.categories))
-        for cat in self.categories:
-            page = 1
-            while True:
-                d = self._get("observations/species_counts", {
-                    **area, "taxon_id": ICONIC[cat], "quality_grade": "research",
-                    "per_page": 500, "page": page})
-                results = d.get("results") or []
-                for r in results:
-                    t = r.get("taxon") or {}
-                    if t.get("rank") not in ("species", "subspecies", "variety", None):
-                        continue
-                    sci = binomial(t.get("name", ""))
-                    if " " in sci:
-                        c.species.setdefault(sci.lower(), (sci, t.get("preferred_common_name") or "", cat))
-                total = int(d.get("total_results") or 0)
-                if not results or page * 500 >= total or page >= 20:
-                    break
-                page += 1
+        c.species.update(self._counts(area))
         _save(c)
         self.log(f"Checklist '{label}': {len(c)} species (birds, mammals, reptiles, amphibians).")
         return c
@@ -189,12 +189,12 @@ class LocationService:
         self.log(f"Building species checklist for {name} (one-time download)...")
         return self._download(key, name, {"place_id": pid})
 
-    WIDER = {"state": 10, "country": 0, "continent": -10}       # iNaturalist admin levels
+    WIDER = {"state": 10, "country": 0}       # iNaturalist admin levels
 
     def for_wider(self, level: str, text: str = "") -> Checklist | None:
         """Checklist for the state / country around the chosen place - for re-identifying the photos the
         local list could not place (vagrants, wrong area, birds missing from the small list)."""
-        text = (text or self.s.get("region_hint") or self.s.get("ebird_region_label") or "").strip()
+        text = (text or self.s.get("place") or self.s.get("region_hint") or self.s.get("ebird_region_label") or "").strip()
         if not text or level not in self.WIDER:
             return None
         memo = ("wider", level, text.lower())
@@ -210,18 +210,18 @@ class LocationService:
         self._mem[memo] = c = self._wider_lookup(level, text)
         return c
 
-    def _wider_lookup(self, level, text):
+    def _wider_place(self, level, text) -> tuple[int, str] | None:
+        """iNaturalist's state / country (id, name) that the typed place lies in; remembered on disk."""
+        hit = _PLACES.get(f"{level}|{text.lower()}")
+        if hit:
+            return int(hit[0]), hit[1]
         place = self.find_place(text)
         if not place:
-            self.log(f"Region '{text}' not found on iNaturalist.")
             return None
         pid, name = place
         d = self._get(f"places/{pid}", {})
         res = (d.get("results") or [{}])[0]
-        cont = [i for i in [pid, *(res.get("ancestor_place_ids") or [])] if i in CONTINENTS]
-        if level == "continent" and cont:
-            target = (cont[0], CONTINENTS[cont[0]])
-        elif res.get("admin_level") == self.WIDER[level]:
+        if res.get("admin_level") == self.WIDER[level]:
             target = (pid, res.get("display_name") or res.get("name") or name)
         else:
             ids = [i for i in (res.get("ancestor_place_ids") or []) if i != pid]
@@ -232,15 +232,190 @@ class LocationService:
                     if a.get("admin_level") == self.WIDER[level]:
                         target = (int(a["id"]), a.get("display_name") or a.get("name") or "")
                         break
-            if target is None:
-                self.log(f"No {level} found around '{name}'.")
-                return None
-        tid, tname = target
-        _PLACES[f"{level}|{text.lower()}"] = [tid, tname]
+        if target is None:
+            return None
+        _PLACES[f"{level}|{text.lower()}"] = [target[0], target[1]]
         _save_places()
+        return target
+
+    def _wider_lookup(self, level, text):
+        target = self._wider_place(level, text)
+        if target is None:
+            self.log(f"No {level} found around '{text}'.")
+            return None
+        tid, tname = target
         key = f"wider_{level}_{tid}"
         self.log(f"Species list: {tname} (for {text}).")
         return self._resolve(key, lambda: self._download(key, tname, {"place_id": tid}))
+
+    # ------------------------------------------------------------- the place and month of the trip
+    def _counts(self, area: dict) -> dict:
+        """Species recorded (research grade) in an area: lower sci -> (sci, common, category)."""
+        out: dict = {}
+        for cat in self.categories:
+            page = 1
+            while True:
+                d = self._get("observations/species_counts", {
+                    **area, "taxon_id": ICONIC[cat], "quality_grade": "research", "per_page": 500, "page": page})
+                results = d.get("results") or []
+                for r in results:
+                    tx = r.get("taxon") or {}
+                    if tx.get("rank") not in ("species", "subspecies", "variety", None):
+                        continue
+                    sci = binomial(tx.get("name", ""))
+                    if " " in sci:
+                        out.setdefault(sci.lower(), (sci, tx.get("preferred_common_name") or "", cat))
+                total = int(d.get("total_results") or 0)
+                if not results or page * 500 >= total or page >= 20:
+                    break
+                page += 1
+        return out
+
+    def _ebird_codes_list(self, code: str) -> dict:
+        """eBird's bird list for a region code ({} without a key or when eBird cannot be reached)."""
+        if not code or not self.s.get("use_ebird", True) or not self.s.get("ebird_api_key"):
+            return {}
+        from .ebird import EBird, EBirdError
+        try:
+            if self._eb is None:
+                self._eb = EBird(self.s["ebird_api_key"], self.log)
+            return dict(self._eb.checklist([code], code).species)
+        except EBirdError as e:
+            if not self._eb_warned:
+                self.log(f"eBird list not used: {e}")
+                self._eb_warned = True
+            return {}
+
+    def _ebird_district(self, lat, lng) -> tuple[str, str]:
+        if not self.s.get("use_ebird", True) or not self.s.get("ebird_api_key"):
+            return "", ""
+        from .ebird import EBird, EBirdError
+        try:
+            if self._eb is None:
+                self._eb = EBird(self.s["ebird_api_key"], self.log)
+            got = self._eb.area_for_gps(lat, lng, level="district")
+            return got if got else ("", "")
+        except EBirdError:
+            return "", ""
+
+    def country_list(self, spec: dict) -> Checklist | None:
+        """The fallback: everything recorded in the place's country (eBird's birds when there is a key)."""
+        country = (spec.get("country") or "").strip()
+        cc = (spec.get("cc") or "").strip().upper()
+        if not country and not cc:
+            return None
+        key = f"country_{(cc or _slug(country)).lower()}"
+
+        def build():
+            target = self._wider_place("country", country or spec.get("place", "")) if (country or spec.get("place")) else None
+            c = Checklist(key, target[1] if target else (country or cc), set(self.categories))
+            if target:
+                c.species.update(self._counts({"place_id": target[0]}))
+            birds = self._ebird_codes_list(cc)
+            c.species.update(birds)
+            if not c.species:
+                raise LookupError(f"no species list found for {country or cc}")
+            c.info = {"country": country or cc, "ebird": bool(birds)}
+            _save(c)
+            self.log(f"Country list {c.label}: {len(c)} species (the fallback).")
+            return c
+        return self._resolve(key, build)
+
+    def build_area(self, spec: dict) -> Checklist:
+        """Species around the place: those recorded there in the trip's month and the months either side
+        (residents and migrants), those recorded there at other times (and eBird's list of the district),
+        and the country's list as the fallback - each weighted, nothing ruled out."""
+        from .geo import season, season_label
+        lat, lng = float(spec["lat"]), float(spec["lng"])
+        radius = int(spec.get("radius_km") or 40)
+        month = int(spec.get("month") or 0)
+        key = area_key(spec)
+        label = spec.get("place") or f"{lat:.2f}, {lng:.2f}"
+        where = {"lat": round(lat, 4), "lng": round(lng, 4), "radius": radius}
+        self.log(f"Building the species list for {label} ({radius} km around it, "
+                 f"{season_label(month) if month else 'all year'})...")
+        all_year = self._counts(where)
+        if len(all_year) < AREA_MIN and radius < 150:        # a remote place: few records close by
+            radius = min(150, int(radius * 2.5))
+            where["radius"] = radius
+            self.log(f"Few records close to {label} - looking {radius} km around it.")
+            all_year = self._counts(where)
+        months = season(month)
+        in_season = self._counts({**where, "month": ",".join(str(m) for m in months)}) if months else dict(all_year)
+        dcode, dname = self._ebird_district(lat, lng)
+        district = self._ebird_codes_list(dcode)
+        c = Checklist(key, label, set(self.categories))
+        country = None
+        try:
+            country = self.country_list(spec)
+        except Exception as e:
+            self.log(f"Country list not available ({e}).")
+
+        def add(d, w):
+            for k, v in d.items():
+                c.species.setdefault(k, v)
+                c.weights[k] = max(c.weights.get(k, 0.0), w)
+        if country is not None:
+            add(country.species, COUNTRY)
+        add(all_year, AREA)
+        add(district, AREA)
+        add(in_season, IN_SEASON)
+        c.info = {"place": label, "radius_km": radius, "month": month, "season": season_label(month),
+                  "in_season": len(in_season), "area": len(set(all_year) | set(district)),
+                  "country": len(country) if country is not None else 0,
+                  "country_name": country.label if country is not None else "",
+                  "ebird_district": dname if district else "", "lat": lat, "lng": lng}
+        if not c.species:
+            raise LookupError(f"no species recorded around {label}")
+        _save(c)
+        self.log(describe(c))
+        return c
+
+    def area_spec(self) -> dict | None:
+        """The typed place and month from the settings, its coordinates looked up once if needed."""
+        place = (self.s.get("place") or "").strip()
+        pt = [float(x) for x in (self.s.get("place_point") or [])[:2]]
+        if len(pt) < 2 and place:
+            from .geo import search
+            hits = [h for h in search(place) if h.get("lat") is not None]
+            if hits:
+                h = hits[0]
+                self.s.update({"place_point": [h["lat"], h["lng"]], "place_cc": h.get("cc", ""),
+                               "place_country": h.get("country", ""), "place_radius_km": h.get("radius_km") or 40})
+                pt = [h["lat"], h["lng"]]
+        if len(pt) < 2:
+            return None
+        return {"place": place, "lat": pt[0], "lng": pt[1], "radius_km": int(self.s.get("place_radius_km") or 40),
+                "cc": self.s.get("place_cc", ""), "country": self.s.get("place_country", ""),
+                "month": int(self.s.get("trip_month") or 0)}
+
+    def for_place(self) -> Checklist | None:
+        """The species list of the chosen place and month (built once, kept in Vaanam's species index);
+        the country's list if the place cannot be found; none (the AI alone) without a place."""
+        if "place" in self._mem:
+            return self._mem["place"]
+        self._mem["place"] = None
+        try:
+            spec = self.area_spec()
+        except Exception as e:
+            self.log(f"Could not look up '{self.s.get('place')}' ({e}).")
+            spec = None
+        if spec is None:
+            place = (self.s.get("place") or "").strip()
+            if place:
+                self.log(f"Could not find '{place}' - using its country's list if possible, else the AI alone.")
+                try:
+                    self._mem["place"] = self.for_wider("country", place)
+                except Exception:
+                    pass
+            return self._mem["place"]
+        self._mem["place"] = self._resolve(area_key(spec), lambda: self.build_area(spec))
+        if self._mem["place"] is None:
+            try:
+                self._mem["place"] = self.country_list(spec)
+            except Exception:
+                pass
+        return self._mem["place"]
 
     def for_gps(self, lat: float, lon: float) -> Checklist | None:
         key, clat, clon = gps_cell(lat, lon)
@@ -287,40 +462,10 @@ class LocationService:
             return self.s["place_point"]
         return []
 
-    def for_place(self) -> Checklist | None:
-        """The chosen place (e.g. Thattekad): its whole continent's list (Asia; Masai Mara -> Africa,
-        Pantanal -> South America) - a big list, used only as a hint. Falls back to the country."""
-        place = (self.s.get("place") or "").strip()
-        if not place:
-            return None
-        for level in ("continent", "country"):
-            try:
-                c = self.for_wider(level, place)
-            except Exception as e:
-                self.log(f"The {level} list for {place} is not available ({e}).")
-                c = None
-            if c is not None:
-                return c
-        from .worldlists import world
-        w = world()
-        if w is not None:
-            self.log(f"Could not place '{place}' - using the world list as the hint.")
-        return w
-
-    def birds_near_place(self) -> Checklist | None:
-        """Birds recorded around the place itself (no eBird key): iNaturalist, 50 km around it."""
-        try:
-            pt = self._place_point() if self.s.get("place") else []
-        except Exception:
-            pt = []
-        return self.for_point(pt[0], pt[1], 50, self.s.get("place", "")) if pt else None
-
     def for_area(self) -> Checklist | None:
         """Checklist for the area chosen in the app (place > countries > park point > list of places)."""
-        if (self.s.get("place") or "").strip():
-            if "area" not in self._mem:
-                self._mem["area"] = self.for_place()
-            return self._mem["area"]
+        if (self.s.get("place") or "").strip() or len(self.s.get("place_point") or []) >= 2:
+            return self.for_place()
         countries = [c for c in (self.s.get("countries") or []) if c]
         if countries:                          # 0.19: whole countries - broad lists, used as a hint
             return self.for_places(countries)
@@ -336,9 +481,10 @@ class LocationService:
     def _resolve(self, key, download) -> Checklist | None:
         if key in self._mem:
             return self._mem[key]
-        # continent and world lists are refreshed weekly at startup (worldlists): any saved one will do
-        kept = key.startswith("wider_continent_") or key in ("world_all", "ebird_world")
-        c = load_cached(key, max_age_days=0 if kept else MAX_AGE_DAYS)
+        # the species index (lists of your places and their countries) is refreshed weekly at startup
+        # (worldlists): any saved one will do during a sort
+        kept = key.startswith(("area_", "country_", "wider_"))
+        c = None if self.refresh else load_cached(key, max_age_days=0 if kept else MAX_AGE_DAYS)
         if c is None:
             try:
                 c = download()
@@ -362,16 +508,17 @@ class LocationService:
             others = self.for_gps(*gps)
             if others is not None and len(others) < 20:
                 others = None
+        if others is None and not use_gps and ((self.s.get("place") or "").strip()
+                                               or len(self.s.get("place_point") or []) >= 2):
+            return self.for_place()                  # place + month: birds and the rest, weighted, in one list
         if others is None:
             others = self.for_area()
         birds = self._ebird(gps if use_gps else None)
         if others is None and birds is None:
-            from .worldlists import world            # no place: the saved world list is the hint
-            return world()
+            return None                              # no place: the AI identifies on its own
         key = (birds.key if birds else "", others.key if others else "")
         if key not in self._merged:
             from .ebird import merge, union
-            # a chosen place: the big continent list AND eBird's country list together (larger is better)
             self._merged[key] = union(birds, others) if (self.s.get("place") and not use_gps) else merge(birds, others)
         return self._merged[key]
 
@@ -472,6 +619,27 @@ def manual_checklist(path: str) -> Checklist | None:
     return c if len(c) else None
 
 
+def area_key(spec: dict) -> str:
+    return (f"area_{float(spec['lat']):+.2f}_{float(spec['lng']):+.2f}_{int(spec.get('radius_km') or 40)}"
+            f"_m{int(spec.get('month') or 0)}")
+
+
+def describe(c: Checklist) -> str:
+    """One line for the log and the app: what the list of a place holds."""
+    i = c.info or {}
+    if "in_season" not in i:
+        return f"Species list {c.label}: {len(c)} species."
+    parts = [f"{i['in_season']} recorded there in {i['season']}" if i.get("month") else f"{i['in_season']} recorded there"]
+    extra = max(0, i.get("area", 0) - i["in_season"]) if i.get("month") else 0
+    if extra:
+        parts.append(f"{extra} more at other times of year")
+    if i.get("ebird_district"):
+        parts.append(f"eBird {i['ebird_district']}")
+    if i.get("country"):
+        parts.append(f"{i['country']} in {i.get('country_name') or 'the country'} as the fallback")
+    return f"Species list for {c.label} ({i.get('radius_km', '?')} km): " + "; ".join(parts) + "."
+
+
 def _place_dict(r: dict) -> dict:
     lat = lng = None
     loc = r.get("location") or ""
@@ -504,4 +672,4 @@ def autocomplete(text: str, n: int = 8, session=None) -> list[dict]:
     return out
 
 
-_PLACES: dict = _load_places()     # typed place -> (iNaturalist id, name) of its continent / country
+_PLACES: dict = _load_places()     # typed place -> (iNaturalist id, name) of its state / country

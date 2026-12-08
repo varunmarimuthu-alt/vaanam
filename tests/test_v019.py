@@ -244,43 +244,6 @@ def test_shot_summary_words():
     assert session.shot_summary([I(3), I(3)]) == "2 photos: 1 burst"
 
 
-def test_place_uses_the_whole_continent_once_per_run():
-    from wildsort.location import LocationService
-    svc = LocationService({"place": "Thattekad", "place_point": [10.12, 76.68]}, log=lambda m: None)
-    asked = []
-    svc.for_wider = lambda level, text="": asked.append((level, text)) or Checklist("asia", "Asia", {"bird"})
-    for _ in range(50):                         # 0.19.2 looked the place up again for every photo
-        assert svc.for_photo(None).label == "Asia"
-    assert asked == [("continent", "Thattekad")]
-
-
-def test_continent_found_from_the_place_ancestors(tmp_path, monkeypatch):
-    from wildsort import location
-    monkeypatch.setattr(location, "_PLACES", {})
-    monkeypatch.setattr(location, "_save_places", lambda: None)
-    svc = location.LocationService({"place": "Masai Mara"}, log=lambda m: None)
-    calls = []
-
-    def get(path, params):
-        calls.append(path)
-        if path == "places/autocomplete":
-            return {"results": [{"id": 5, "display_name": "Masai Mara, KE"}]}
-        if path == "places/5":
-            return {"results": [{"id": 5, "admin_level": None, "ancestor_place_ids": [97392, 7042, 5]}]}
-        raise AssertionError(path)
-    svc._get = get
-    got = []
-    svc._resolve = lambda key, fn: got.append(key) or Checklist(key, "Africa", {"bird"})
-    assert svc.for_wider("continent", "Masai Mara").label == "Africa" and got == ["wider_continent_97392"]
-    assert location._PLACES["continent|masai mara"] == [97392, "Africa"]
-    n = len(calls)
-    svc2 = location.LocationService({"place": "Masai Mara"}, log=lambda m: None)
-    svc2._get = get
-    svc2._resolve = lambda key, fn: Checklist(key, "Africa", {"bird"})
-    svc2.for_wider("continent", "Masai Mara")
-    assert len(calls) == n                     # remembered: no network the next time
-
-
 def test_lists_never_stop_the_run(tmp_path, monkeypatch):
     make_shoot(tmp_path, {"kingfisher_001.NEF": 0}, monkeypatch)
 
@@ -345,62 +308,6 @@ def test_place_migrates_from_the_old_typed_region(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "USER_SETTINGS", tmp_path / "s.json")
     (tmp_path / "s.json").write_text(json.dumps({"region_hint": "Thattekad, Kerala"}))
     assert settings.load()["place"] == "Thattekad, Kerala"
-
-
-def test_world_lists_download_once_and_refresh_weekly(tmp_path, monkeypatch):
-    from wildsort import location, worldlists
-    monkeypatch.setattr(location, "CACHE_DIR", tmp_path / "cache")
-    calls = []
-
-    def fake_download(self, key, label, area):
-        calls.append(label)
-        c = Checklist(key, label, {"bird", "mammal"})
-        c.species[f"{label.lower()} bird"] = (f"{label} bird", "", "bird")
-        location._save(c)
-        return c
-    monkeypatch.setattr(location.LocationService, "_download", fake_download)
-    s = {}
-    assert worldlists.needs_update(s)
-    res = worldlists.update(s, log=lambda m: None)
-    assert res["updated"] == 6 and sorted(calls) == sorted(location.CONTINENTS.values())
-    assert len(worldlists.world()) == 6 and s["lists_updated"] > 0
-    assert not worldlists.needs_update(s)
-    calls.clear()
-    worldlists.update(s, log=lambda m: None)            # within the week: nothing downloaded again
-    assert calls == []
-    s["lists_updated"] -= 8 * 86400                       # a week later: due again at startup
-    assert worldlists.needs_update(s)
-    names = [r[0] for r in worldlists.status()]
-    assert "Asia" in names and "World (all continents)" in names
-
-    def offline(self, key, label, area):
-        raise ConnectionError("offline")
-    monkeypatch.setattr(location.LocationService, "_download", offline)
-    res = worldlists.update(s, log=lambda m: None, force=True)
-    assert len(res["failed"]) == 6 and len(worldlists.world()) == 6    # the saved lists are kept
-
-
-def test_sort_uses_saved_continent_list_without_downloading(tmp_path, monkeypatch):
-    from wildsort import location
-    monkeypatch.setattr(location, "CACHE_DIR", tmp_path / "cache")
-    monkeypatch.setattr(location, "_PLACES", {"continent|thattekad": [97395, "Asia"]})
-    old = Checklist("wider_continent_97395", "Asia", {"bird"})
-    old.species["alcedo atthis"] = ("Alcedo atthis", "", "bird")
-    location._save(old)
-    p = location._cache_path(old.key)
-    d = json.loads(p.read_text()); d["created"] = 0; p.write_text(json.dumps(d))   # very old: still used
-    svc = location.LocationService({"place": "Thattekad"}, log=lambda m: None)
-    svc._get = lambda *a: (_ for _ in ()).throw(AssertionError("no network during a sort"))
-    assert svc.for_photo(None).label == "Asia"
-
-
-def test_no_place_uses_the_world_list(tmp_path, monkeypatch):
-    from wildsort import location
-    monkeypatch.setattr(location, "CACHE_DIR", tmp_path / "cache")
-    w = Checklist("world_all", "World", {"bird"}); w.species["a b"] = ("A b", "", "bird")
-    location._save(w)
-    svc = location.LocationService({}, log=lambda m: None)
-    assert svc.for_photo(None).label == "World"
 
 
 def test_error_log_and_crash_marker(tmp_path, monkeypatch):

@@ -470,7 +470,11 @@ class Sorter:
         """Attach a species checklist and a location description to every file."""
         self._checklist: dict[str, object] = {}
         self._region: dict[str, str] = {}
-        region = self.s.get("region_hint", "").strip()
+        region = (self.s.get("place") or self.s.get("region_hint") or "").strip()
+        month = int(self.s.get("trip_month") or 0)
+        if region and 1 <= month <= 12:             # the cloud AI is told the season too (migrants)
+            from .geo import MONTHS
+            region = f"{region}, in {MONTHS[month - 1]}"
         manual = None
         if self.s.get("species_filter_file"):
             from .location import manual_checklist
@@ -481,8 +485,8 @@ class Sorter:
             service = self.location_factory(self.s, self.log)
         use_gps = bool(self.s.get("use_gps", False))
         if service is not None:
-            where = self.s.get("place") or region or "the chosen area"
-            self.progress(0, len(files), f"Species lists for {where} (saved in Vaanam, refreshed weekly)")
+            where = region or "the chosen area"
+            self.progress(0, len(files), f"Species list for {where} (saved in Vaanam, refreshed weekly)")
         shared = {}
         failed = False
         for i, f in enumerate(files):
