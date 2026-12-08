@@ -94,9 +94,11 @@ def update(s: dict, log=print, progress=None, force: bool = False, days: int = W
     return result
 
 
-def build_now(s: dict, log=print) -> Checklist | None:
-    """Build the list of the chosen place and month now (the setup's 'Build the species list')."""
+def build_now(s: dict, log=print, force: bool = False) -> Checklist | None:
+    """Build the list of the chosen place and month now (the setup's 'Build the species list'); a saved one
+    is used unless `force` ('Build again' downloads it afresh, keeping the saved one if that fails)."""
     svc = LocationService(s, log=log)
+    svc.refresh = force
     c = svc.for_place()
     spec = svc.area_spec()
     if spec is not None:

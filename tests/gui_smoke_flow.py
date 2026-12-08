@@ -214,6 +214,7 @@ THATTEKAD = {"name": "Thattekad Bird Sanctuary, Kerala, India", "short": "Thatte
              "lat": 10.13, "lng": 76.68, "country": "India", "cc": "IN", "state": "Kerala", "kind": "locality",
              "radius_km": 30, "source": "OpenStreetMap"}
 wz.place.line.setText("Thatekad")
+wz.place._edited("Thatekad"); assert wz.place.chosen is None          # typing: no old choice is kept
 wz.place.set_hits([THATTEKAD], typed="Thatekad")
 wz.place._row(0)
 assert wz.place.chosen["cc"] == "IN"
@@ -224,7 +225,7 @@ ok(ws["trip_month"] == 1, ws["trip_month"])
 assert ws["place"].startswith("Thattekad") and ws["place_point"] == [10.13, 76.68] and ws["place_cc"] == "IN"
 assert ws["place_radius_km"] == 30 and ws["recent_places"][0].startswith("Thattekad")
 built = Checklist("area_x", "Thattekad", {"bird"}); built.info = {"in_season": 3, "month": 1, "season": "Dec–Feb"}
-worldlists.build_now = lambda s, log=print: (log("downloading"), built)[1]
+worldlists.build_now = lambda s, log=print, force=False: (log("downloading"), built)[1]
 wz._enter_list(); wz._build_list()
 wz._commit("options"); wz._enter_ready()
 ok(ws["engine"] in ("offline", "hybrid"), ws["engine"])

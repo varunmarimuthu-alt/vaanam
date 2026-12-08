@@ -1,9 +1,11 @@
 # Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Desktop window (PySide6 / Qt - Windows, macOS, Linux), styled after Lightroom's Library module.
 
-Layout:  top bar (brand + actions) | left panel (source, recognition, location, output, eBird)
-         | centre (filter bar, thumbnail grid / loupe) | right panel (photo info, assign, folders)
-         | status bar (progress, summary, activity log)
+Layout:  top bar (brand + actions) | steps bar (1-4 and this session's folder, place, month, Change…)
+         | centre: explorer bar (back / forward / up, path, Show:, search) and the folders / grid / loupe
+         | right panel (this folder, photo info, assign, folders) | status bar (progress, disk space, activity log)
+         The step-by-step setup (gui_setup.py) chooses photos, place and month; the old settings panel on the
+         left is hidden (View > Settings panel).
 Keys:    G grid, E / Enter loupe, Left/Right next photo, P keeper, X reject, R needs review, Esc back to grid.
 """
 from __future__ import annotations
@@ -18,7 +20,7 @@ from PySide6.QtCore import QEvent, QObject, QSize, QThread, QTimer, Qt, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QCompleter, QDialog,
-    QDialogButtonBox, QDockWidget, QInputDialog, QMenu, QRadioButton, QSizePolicy,
+    QDialogButtonBox, QDockWidget, QMenu, QRadioButton, QSizePolicy,
     QDoubleSpinBox, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListView,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
     QScrollArea, QSlider, QSpinBox, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
@@ -191,7 +193,7 @@ class SettingsDialog(QDialog):
         self.adv_tamil = QCheckBox("Show Tamil names (\u0ba4\u0bae\u0bbf\u0bb4\u0bcd) of birds and mammals in the app "
                                    "(folders stay English)")
         self.adv_tamil.setChecked(bool(s.get("show_tamil_names", True)))
-        self.adv_gps = QCheckBox("Use the GPS in photos instead of the place typed in the left panel")
+        self.adv_gps = QCheckBox("Use the GPS in photos instead of the place chosen in the setup (not recommended)")
         self.adv_gps.setChecked(bool(s.get("use_gps", False)))
         self.kf = QSpinBox(); self.kf.setRange(1, 5); self.kf.setValue(int(s["keyframes_per_burst"]))
         self.gap = QDoubleSpinBox(); self.gap.setRange(0.1, 10); self.gap.setValue(float(s["burst_gap_seconds"])); self.gap.setSuffix(" s")
@@ -281,7 +283,7 @@ class SettingsDialog(QDialog):
         form.addRow("Frames closer than", self.gap)
         form.addRow("Keyframes identified per burst", self.kf)
         form.addRow(QLabel("<b>Location</b>"))
-        form.addRow("Checklist radius around GPS", self.radius)
+        form.addRow("Checklist radius around photo GPS", self.radius)
         form.addRow("Own species list", frow)
         form.addRow(QLabel("<b>Focus check (off by default)</b>"))
         form.addRow(self.cull_on)
@@ -703,14 +705,28 @@ class MainWindow(QMainWindow):
         dlg.exec()
         self.s.update(welcome_done=True, first_run_done=True, start_page_seen=START_PAGE)
         settings.save(self.s)
-        self._apply_settings_to_widgets()
+        self._begin_after_load = False
+        reloading = self._apply_settings_to_widgets()
         if dlg.begin:
-            QTimer.singleShot(50, lambda: self._start("preview"))
+            if reloading:
+                self._begin_after_load = True      # a new photo folder: start once it has been read
+            else:
+                QTimer.singleShot(50, lambda: self._start("preview"))
 
     def _apply_settings_to_widgets(self):
         """After the setup: the (hidden) settings panel and the window follow what was chosen."""
         s = self.s
-        changed = self.input.text().strip() != (s.get("last_input") or "")
+        old = self.input.text().strip()
+        changed = old != (s.get("last_input") or "")
+        plan = self.plan or self._last_plan
+        if changed and old and plan is not None and not getattr(plan, "finalised", False):
+            ok = QMessageBox.question(
+                self, "Vaanam", f"Start a new session with {Path(s.get('last_input') or '').name}?\n\n"
+                f"The photos identified in {Path(old).name} have not been finalised; their sorting is lost "
+                "(nothing was copied or moved).") == QMessageBox.Yes
+            if not ok:
+                s["last_input"] = old              # keep working on the current folder
+                changed = False
         self.input.setText(s.get("last_input", ""))
         self.output.setText(s.get("output_folder", ""))
         self.recursive.blockSignals(True); self.recursive.setChecked(bool(s.get("include_subfolders")))
@@ -723,7 +739,11 @@ class MainWindow(QMainWindow):
         self._update_key_state()
         self._update_session()
         if self.input.text().strip() and (changed or not self.model.all):
+            self.plan = None; self._last_plan = None    # a new folder: a new session
+            self._sorted_view = False
             self._load_folder(force=True)
+            return True
+        return False
 
     def _update_steps(self):
         if not hasattr(self, "step_btns"):
@@ -1836,8 +1856,9 @@ class MainWindow(QMainWindow):
             return rawfiles.scan(Path(folder), recursive, skip)
 
         def done(files):
-            if self.plan is not None or self._last_plan is not None:
-                return
+            busy = self._thread is not None and self._thread.isRunning()
+            if self.plan is not None or self._last_plan is not None or busy or self._loaded_key != key:
+                return                     # identifying already (or another folder chosen since): keep that
             items = [PlanItem(f, Decision("", "pending", reason="not identified yet")) for f in files]
             self.loader.clear_queue()
             self.model.set_items(items)
@@ -1846,6 +1867,9 @@ class MainWindow(QMainWindow):
             self._sorted_view = False
             self._navigate("")
             self.status.setText(f"{len(files)} RAW files in {folder}. Press Identify to identify them.")
+            if getattr(self, "_begin_after_load", False):
+                self._begin_after_load = False     # the setup's "Begin identification", once the folder is read
+                QTimer.singleShot(50, lambda: self._start("preview"))
         self.plan = None; self._last_plan = None
         run_bg(self, scan, done, lambda m: self.status.setText(f"Cannot read folder: {m}"))
 
@@ -3107,16 +3131,21 @@ class MainWindow(QMainWindow):
         self.place_box._show_info()
 
     def _ask_location(self, folder) -> bool:
-        """No place chosen yet: ask once (or carry on with no species list at all)."""
+        """No place chosen (and not 'no species list' in the setup): offer the setup's place and month first.
+        False = Identify waits (the setup starts it)."""
         s = self.s
-        if (s.get("place") or "").strip() or not s.get("ask_location", True):
+        if (s.get("place") or "").strip() or not s.get("ask_location", True) or getattr(self, "_asked_place", False):
             return True
-        text, ok = QInputDialog.getText(self, "Where were these taken?",
-                                        "Type the place (e.g. Thattekad) - or leave it empty to allow any "
-                                        "species in the world:")
-        if ok and isinstance(text, str) and text.strip():
-            self.place_box.line.setText(text.strip())
-            self.place_box._typed()
+        self._asked_place = True                  # once per session
+        box = QMessageBox(self); box.setWindowTitle("Vaanam")
+        box.setText("No place chosen. With the place and month of the trip, species seen there in that season "
+                    "are preferred - identification is much more reliable.")
+        b_set = box.addButton("Choose the place and month…", QMessageBox.AcceptRole)
+        box.addButton("Identify without", QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is b_set:
+            self._setup(ask_keys=False)
+            return False
         return True
 
     # ================================================================ running
@@ -3160,7 +3189,9 @@ class MainWindow(QMainWindow):
     def _start(self, mode, use_plan=False, targets=None, scope="same", engine=""):
         folder = self.input.text().strip()
         if not folder or not Path(folder).is_dir():
-            QMessageBox.warning(self, "Vaanam", "Choose the folder that holds your RAW files.")
+            self.status.setText("Choose the folder that holds your RAW files.")
+            if not (self._thread is not None and self._thread.isRunning()):
+                self._setup(ask_keys=False)       # the photo folder is chosen in the setup
             return
         if self._thread is not None and self._thread.isRunning():
             return

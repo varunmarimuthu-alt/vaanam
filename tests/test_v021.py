@@ -56,6 +56,8 @@ def test_offline_correction_from_known_places():
     class Down:
         def get(self, *a, **k):
             raise ConnectionError("offline")
+    with pytest.raises(ConnectionError):                          # offline: said so, not "check spelling"
+        geo.search("Masia Mara", session=Down())
     hits = geo.search("Masia Mara", session=Down(), known=known)
     assert hits and hits[0]["name"] == "Masai Mara, Kenya"
     assert geo.correct("thatekad", known) == "Thattekad, Kerala, India"

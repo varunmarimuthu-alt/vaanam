@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.21.1 - 2026-12-09 - GNU GPL v3, fixes from a full review
+* **Licence: GNU General Public License v3 (or later), like Imai.** Vaanam is free software: use it, study it,
+  share it and change it; versions you share must stay under the GPL, with their source. The GPL does not
+  allow a "non-commercial only" condition, so that is gone; the disclaimer stays (the AI can be wrong, keep
+  backups) and the data services keep their own terms (eBird data: non-commercial). Every source file says so.
+* **Fixed: "Begin identification" with a new photo folder** could start before the folder was read, and the
+  window could then jump back to the unidentified folder in the middle of identifying. It now waits for the
+  folder. Changing to another folder while a session is not finalised asks first.
+* **Fixed: a place typed in the old settings panel kept the previous place's country** (a Kenya trip could
+  fall back to India's list). Its country is now looked up.
+* **Fixed: Identify without a place** asked through the old place box (no month, no spelling help) - even if
+  you had chosen "no species list" in the setup. It now offers the setup's place and month, once, and
+  respects "no species list".
+* **Fixed: Identify without a photo folder** pointed to the hidden settings panel; it opens the setup.
+* The setup: typing a new place clears the old choice until the new search answers; offline it says it could
+  not search (not "check the spelling"); *Build again* downloads the list afresh; "Any month" is remembered.
+* Places used for identifying join the weekly refresh of the species lists (not only those built in the setup).
+* About 500 lines of old code removed (the countries picker, the old start page, gallery and rename dialogs,
+  the old eBird and location panels). README and user guide brought up to date with 0.21; the place search
+  (Photon / OpenStreetMap) added to the third-party notices.
+
 ## 0.21.0 - 2026-12-08 - setup step by step, place and month, file explorer
 * **A step-by-step setup when Vaanam starts** (and File > New sorting session, Ctrl+N): your keys (eBird,
   Gemini or Claude - asked only the first time), the photo folder and where the sorted folders go, where and
