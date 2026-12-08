@@ -56,6 +56,12 @@ _keep = fetch_sets_bg(["A b"], lambda n: seen.update(sets=(n, QThread.currentThr
 _wait("sets")
 refphotos.fetch_sets = real_fetch
 assert seen.get("sets") == (3, True), f"photo download callback ran in the wrong thread: {seen}"
+refphotos.fetch_sets = lambda names, *a, on_each=None, **k: (on_each and on_each(names[0], "ok")) or 1
+_keep2 = fetch_sets_bg(["A b"], lambda n: None,
+                       on_each=lambda s, st: seen.update(each=(s, st, QThread.currentThread() == app.thread())))
+_wait("each")
+refphotos.fetch_sets = real_fetch
+assert seen.get("each") == ("A b", "ok", True), f"per-species photo callback ran in the wrong thread: {seen}"
 print("THREADS OK")
 
 g = runpy.run_path(str(here / "gui_smoke_flow.py"), run_name="__main__")
@@ -107,8 +113,39 @@ shot("5-activity-open")
 w._toggle_log(False)
 rv = next(i for i in plan.items if i.raw.path.name == "kingfisher_002.NEF")
 g["sorter"].set_destination(rv, "_Needs_Review", w.s)
+# review: photos of each guess (sample pictures stand in for iNaturalist's, so nothing is downloaded)
+import json  # noqa: E402
+from PySide6.QtGui import QColor, QImage  # noqa: E402
+rv.decision.guesses = [("Common Kingfisher", "Alcedo atthis", 0.55, "bird"),
+                       ("Stork-billed Kingfisher", "Pelargopsis capensis", 0.25, "bird"),
+                       ("White-throated Kingfisher", "Halcyon smyrnensis", 0.12, "bird")]
+refphotos.DIR.mkdir(parents=True, exist_ok=True)
+for k, (_c, sci, _s, _g) in enumerate(rv.decision.guesses + [("", "Ceryle rudis", 0, "bird")]):
+    slug = refphotos._slug(sci)
+    for j in range(6):
+        img = QImage(400, 300, QImage.Format_RGB32)
+        img.fill(QColor.fromHsv((k * 70 + j * 12) % 360, 120, 200))
+        img.save(str(refphotos.DIR / f"{slug}_{j + 1}.jpg"))
+    (refphotos.DIR / f"{slug}.set.json").write_text(json.dumps(
+        {"credits": [f"(c) Photographer {j + 1}, CC BY-NC" for j in range(6)], "available": 6}), encoding="utf-8")
+w.s["reference_photos"] = True
 w._review_start()
 shot("6-review")
+w.rv_photos._more(0)                                 # "More photos": six of the first guess
+w.rv_photos.set_typed("Pied Kingfisher", "Ceryle rudis")   # the 🔎 next to a typed name
+shot("6b-review-more-and-typed")
+assert w.rv_photos.rows[0]["lines"][1].isVisible() and w.rv_photos.rows[3]["box"].isVisible()
+assert len(w.rv_photos.rows[0]["photos"]) == 6 and len(w.rv_photos.rows[3]["photos"]) == 3
+assert w.rv_photos.typed == ("Pied Kingfisher", "Ceryle rudis")
+from wildsort.gui_extras import PhotoViewer, SpeciesPhotosDialog  # noqa: E402
+pv = PhotoViewer(w.rv_photos.rows[0]["photos"], 0, "Common Kingfisher", w)
+pv.step(1); pv.step(-2); assert pv.i == 5
+pv.resize(900, 700); pv.show(); app.processEvents(); pv.grab().save(str(out / "6c-photo-large.png")); pv.close()
+refphotos.resolve = lambda q, *a, **k: ("Ceryle rudis", "Pied Kingfisher")
+dlg = SpeciesPhotosDialog("Pied Kingfisher", w); dlg._found(("Ceryle rudis", "Pied Kingfisher"))
+assert len(dlg.photos.rows[3]["photos"]) == 3, dlg.photos.typed
+dlg.show(); app.processEvents(); dlg.grab().save(str(out / "6d-see-photos.png")); dlg.close()
+assert not [m for m in sys.modules if "QtWebEngine" in m], "a web browser engine was loaded"
 w._review_end()
 w._set_look(theme="light", scale=1.15)
 w._navigate("")

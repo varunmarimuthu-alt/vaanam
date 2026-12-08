@@ -1,6 +1,6 @@
 # Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
 """0.19: unclear frames, countries (broad lists as a hint), learning from corrections, folder explorer,
-folder alternatives, the browser's ad blocker."""
+folder alternatives, no web browser."""
 import json
 
 from test_sorter import BOXES, FAKE, S, make_shoot, make_sorter, dest  # noqa: F401
@@ -177,20 +177,15 @@ def test_folder_alternatives_skip_the_current_species():
     assert more[0][1] == "Halcyon pileata"
 
 
-def test_ad_blocker_hosts():
-    from importlib import util
-    import sys
-    sys.path.insert(0, str(__import__("pathlib").Path(__file__).parent / "qtstub"))
-    try:
-        spec = util.find_spec("wildsort.gui_browser")
-        assert spec is not None
-        import wildsort.gui_browser as b
-    finally:
-        sys.path.pop(0)
-    assert b.blocked("securepubads.g.doubleclick.net") and b.blocked("ads.example.com", {"example.com"})
-    assert not b.blocked("www.inaturalist.org") and not b.blocked("duckduckgo.com")
-    url = b.search_url(1, "Common Kingfisher", "Alcedo atthis")
-    assert "inaturalist.org" in url and "Alcedo+atthis" in url
+def test_no_web_browser_in_vaanam():
+    """0.20.3: review shows photos only - nothing opens or embeds a web browser to look a species up."""
+    from pathlib import Path
+    src = Path(__file__).resolve().parents[1] / "wildsort"
+    assert not (src / "gui_browser.py").exists()
+    for f in src.glob("*.py"):
+        text = f.read_text(encoding="utf-8")
+        assert "QtWebEngine" not in text.replace("QtWebEngineProcess", ""), f.name
+        assert "search_url" not in text, f.name
 
 
 def test_prediction_note_kept_for_off_list_winner():

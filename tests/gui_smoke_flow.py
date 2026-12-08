@@ -101,8 +101,7 @@ v = gui.SettingsDialog(w.s, w).values(); assert v["theme"] in ("dark", "light")
 gui._apply_theme(gui.QApplication.instance() or gui.QApplication(), {"theme": "light", "text_scale": 1.15})
 
 # ---- 0.19: folders explorer, back / forward, "wrong species?" for a whole folder, review skip -> unclear,
-#      browser pane, finalise + learning, countries, splitters
-from wildsort import gui_browser  # noqa: E402
+#      photos of each guess, finalise + learning, countries, splitters
 from wildsort.categories import UNCLEAR_FOLDER  # noqa: E402
 w._navigate("")
 assert w._current_folder == "" and w.nav.current == ""
@@ -130,12 +129,12 @@ assert s.suggest(kitems)                                          # the AI looks
 rv = next(i for i in plan.items if i.raw.path.name == "tiger_010.CR3")
 sorter.set_destination(rv, "_Needs_Review", w.s)
 w._review_start(); assert w._reviewing and w._rv_queue == [rv]
-w._open_web = lambda *a, **k: None
-w._review_lookup(0); w.rv_photos.show_guesses([("Tiger", "Panthera tigris", 0.6, "mammal")], w._tamil)
+w.rv_photos.show_guesses([("Tiger", "Panthera tigris", 0.6, "mammal")], w._tamil)
+w.rv_photos.set_typed("leopard", None); w.rv_photos.set_typed("Leopard", "Panthera pardus"); w.rv_photos.set_state("Panthera pardus", "none")
+w.rv_photos._more(0); assert "Panthera tigris" in w.rv_photos.expanded
 w._review_skip()                                                 # Skip: goes to Unclear and rejects
 assert rv.decision.folder == UNCLEAR_FOLDER and rv.decision.status == "unclear" and not w._reviewing
 w._navigate(UNCLEAR_FOLDER); assert rv in w._folder_items(UNCLEAR_FOLDER)
-assert "inaturalist" in gui_browser.search_url(1, "Tiger", "Panthera tigris", "mammal")
 plan.applied_mode = "copy"; plan.finalised = False
 w._learn(plan); assert plan.learned is not None
 gui_extras.LearningDialog(w)
