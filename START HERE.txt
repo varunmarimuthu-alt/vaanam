@@ -1,0 +1,47 @@
+Vaanam (வானம், 'sky') - wildlife RAW photo sorter  (formerly Vanam / WildSort)
+==============================================================
+
+This folder is the whole program. No earlier version is needed.
+
+BEFORE YOU START (optional but recommended)
+- Check the download: in PowerShell run
+      Get-FileHash .\Vaanam-0.15.1.zip
+  and compare with the SHA-256 published with the release (Vaanam-0.15.1.zip.sha256).
+- Right-click the zip > Properties > tick "Unblock" > OK, then extract it.
+  (Stops Windows asking about every script. The install manager also does this.)
+
+INSTALL (Windows)
+1. Double-click  "Install Vaanam.bat"  - the Vaanam install manager opens.
+   - It first checks the release signature: every file is compared with the signed file list.
+     Green tick = the files are exactly as published. Release key fingerprint:
+         8651 4316 0DE0 E85F CB2B F8EF 8DE3 3B08
+   - Install folder: type it or press Browse... (a drive other than C: is suggested).
+     The free space on that drive is shown.
+   - Installation type:
+       Hybrid (recommended)  offline AI on your PC + cloud AI when you add a key.  ~12 GB
+       Offline only          everything stays on your PC; cloud AI switched off.     ~12 GB
+       Online only           cloud AI (Gemini / Claude) only; needs internet + key.  ~0.6 GB
+   - Options: desktop shortcut, download the AI models now (about 5 GB), private Python.
+   - WildSort already installed? Choose "Update it in place", or install a new copy and tick
+     "Bring settings, life list and AI models from it" (no second 5 GB download).
+   - Press Install. A setup window shows the progress (10-30 minutes the first time).
+2. Start Vaanam from the Start menu or the desktop shortcut. "Vaanam Viewer" is the fast RAW viewer.
+3. On first start a welcome screen asks for optional keys (eBird for bird lists; Gemini or
+   Claude for cloud AI in Hybrid / Online only). "Skip for now" is fine.
+
+If the install manager does not open, the text installer starts instead (install.bat).
+
+USE
+- Choose your RAW folder on the left, press Preview, check the results, press Apply.
+- Sorted photos are COPIED into a new folder "Vaanam Sorted" inside your RAW folder.
+  Your original files are never moved or changed.
+- Click the logo at the top left to change the logo or use your own picture.
+
+UNINSTALL
+- Settings > Apps > Vaanam > Uninstall   (or Start menu > Vaanam > Uninstall Vaanam)
+
+After installing, you can delete this download folder.
+More details: README.md
+
+Guide: docs\USER-GUIDE.md   About: docs\ABOUT.md
+Created by Varun Marimuthu - (c) 2026 Varun Marimuthu. Built with AI assistance (Claude Opus 5.5, Anthropic).

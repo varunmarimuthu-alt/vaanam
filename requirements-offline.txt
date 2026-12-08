@@ -1,0 +1,3 @@
+# Offline AI (full installation only). PyTorch is installed separately by setup (GPU or CPU build).
+pybioclip>=2.0       # BioCLIP 2 offline species recognition (Imageomics)
+megadetector>=5.0    # MegaDetector: finds the animal/person/vehicle in each frame

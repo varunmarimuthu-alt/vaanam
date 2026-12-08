@@ -1,0 +1,83 @@
+# Tag a version (e.g. v0.20.1) - or run it by hand - and this builds, signs and publishes the release:
+# the signed release zip, the Linux edition and the signed Windows installer, on the repository's Releases page.
+# Needs the repository secrets VAANAM_RELEASE_KEY, VAANAM_CODESIGN_KEY and VAANAM_CODESIGN_CERT (PEM text).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils-mingw-w64-x86-64
+          python -m pip install cryptography
+      - name: Version
+        id: v
+        run: |
+          V=$(tr -d '[:space:]' < VERSION)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$V" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION $V"; exit 1
+          fi
+      - name: Signing keys (from the repository secrets; never stored in the repository)
+        env:
+          RELEASE_KEY: ${{ secrets.VAANAM_RELEASE_KEY }}
+          CODESIGN_KEY: ${{ secrets.VAANAM_CODESIGN_KEY }}
+          CODESIGN_CERT: ${{ secrets.VAANAM_CODESIGN_CERT }}
+        run: |
+          umask 077
+          printf '%s\n' "$RELEASE_KEY" > "$RUNNER_TEMP/release.pem"
+          printf '%s\n' "$CODESIGN_KEY" > "$RUNNER_TEMP/codesign-key.pem"
+          printf '%s\n' "$CODESIGN_CERT" > "$RUNNER_TEMP/codesign-cert.pem"
+          for f in release codesign-key codesign-cert; do
+            grep -q "BEGIN" "$RUNNER_TEMP/$f.pem" || { echo "::error::secret for $f is missing"; exit 1; }
+          done
+      - name: Release zip and Linux edition (signed manifest)
+        run: python tools/build_release.py . dist "$RUNNER_TEMP/release.pem"
+      - name: Windows installer
+        working-directory: setup-exe
+        run: |
+          V=${{ steps.v.outputs.version }}
+          MAJ=$(echo "$V" | cut -d. -f1); MIN=$(echo "$V" | cut -d. -f2); PAT=$(echo "$V" | cut -d. -f3)
+          sed -i -E "s/[0-9]+,[0-9]+,[0-9]+,0/$MAJ,$MIN,$PAT,0/g; s/[0-9]+\.[0-9]+\.[0-9]+/$V/g" setup.rc
+          cp "../dist/Vaanam-$V.zip" payload.zip
+          go test ./...
+          GOOS=windows GOARCH=amd64 go vet ./...
+          x86_64-w64-mingw32-windres setup.rc -O coff -o rsrc_windows_amd64.syso
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o Vaanam-Setup-unsigned.exe .
+          python ../tools/sign_pe.py Vaanam-Setup-unsigned.exe "../dist/Vaanam-Setup-$V.exe" \
+            "$RUNNER_TEMP/codesign-cert.pem" "$RUNNER_TEMP/codesign-key.pem" --name "Vaanam Setup"
+          python ../tools/verify_pe.py "../dist/Vaanam-Setup-$V.exe"
+          cd ../dist && sha256sum "Vaanam-Setup-$V.exe" | awk '{print toupper($1)"  "$2}' > "Vaanam-Setup-$V.exe.sha256"
+      - name: Release notes (from CHANGELOG.md)
+        run: |
+          V=${{ steps.v.outputs.version }}
+          awk -v v="## $V " 'index($0, v)==1{f=1; next} /^## /{if(f) exit} f' CHANGELOG.md > notes.md
+          printf '\n---\nDownload **Vaanam-Setup-%s.exe** (Windows) or **Vaanam-%s-linux.tar.gz**. Free for personal, non-commercial use.\n' "$V" "$V" >> notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.v.outputs.version }}
+          gh release view "v$V" >/dev/null 2>&1 && gh release delete "v$V" --yes --cleanup-tag=false || true
+          gh release create "v$V" dist/* --title "Vaanam $V" --notes-file notes.md --target "$GITHUB_SHA"
+      - name: Remove the keys
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/*.pem

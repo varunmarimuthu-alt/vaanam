@@ -1,0 +1,14 @@
+# Optional: restrict the OFFLINE engine to species that occur where you shoot.
+# One scientific name per line. Copy this file to user_data\species_filter.txt,
+# replace the list (e.g. export a regional checklist from eBird or iNaturalist),
+# then choose it under Settings > Allowed species list.
+# A filter improves accuracy a lot for look-alike species from other continents.
+Alcedo atthis
+Halcyon smyrnensis
+Coracias benghalensis
+Merops orientalis
+Pavo cristatus
+Milvus migrans
+Panthera tigris
+Axis axis
+Macaca mulatta

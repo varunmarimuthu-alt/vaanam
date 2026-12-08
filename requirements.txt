@@ -1,0 +1,3 @@
+# Full installation = core + offline AI. setup.bat / setup.sh choose the right files for you.
+-r requirements-core.txt
+-r requirements-offline.txt

@@ -1,0 +1,7 @@
+# Needed by every installation (online-only and full)
+rawpy>=0.21          # LibRaw: reads RAW files from every major camera brand
+exifread>=3.0        # capture time, GPS and camera details
+Pillow>=10.0
+numpy>=1.26
+requests>=2.31       # cloud AI, eBird, iNaturalist
+PySide6>=6.6         # the app window (Windows / macOS / Linux)

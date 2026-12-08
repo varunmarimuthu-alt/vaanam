@@ -1,0 +1,33 @@
+Vaanam - wildlife RAW photo sorter
+Copyright (c) 2026 Varun Marimuthu
+
+Required Notice: Copyright 2026 Varun Marimuthu (https://github.com/ - Vaanam)
+
+LICENCE
+-------
+The source code of Vaanam is open to read, change and share, for personal, non-commercial use only.
+It is licensed under the PolyForm Noncommercial License 1.0.0:
+
+    https://polyformproject.org/licenses/noncommercial/1.0.0/
+
+The full terms are at that address. In short (this summary is not the licence):
+
+  * You may use, copy, change and share Vaanam for any non-commercial purpose - your own photography,
+    study, research, hobby projects, nature clubs, schools and charities.
+  * You may NOT use Vaanam, or anything made from its code, for commercial purposes (selling it, selling a
+    service built on it, using it in a paid product or for paid work).
+  * Whoever you share it with must receive these terms (this file, or the address above) and the
+    Required Notice line above.
+
+For commercial use, ask the author (Varun Marimuthu) for permission.
+
+DISCLAIMER
+----------
+Vaanam is provided "as is", without warranty of any kind, express or implied, including fitness for a
+particular purpose. Species identifications are made by AI models and can be wrong; check them before
+relying on them (for example for records, eBird submissions or publications). Vaanam copies your photos
+by default and never deletes originals unless you choose Move, but you use it at your own risk: keep
+backups. The author is not liable for any loss or damage arising from its use.
+
+Vaanam is built on third-party software, AI models and public data, each under its own licence and terms
+- see THIRD-PARTY-NOTICES.md. Built with AI assistance from Claude (Anthropic).
