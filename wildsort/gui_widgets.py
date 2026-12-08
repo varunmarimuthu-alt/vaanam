@@ -21,7 +21,7 @@ ANY = "(whole area)"
 class Task(QObject):
     """Runs a plain function in a background thread."""
     done = Signal(object)
-    failed = Signal(str)
+    failed = Signal(object)     # (object, like Relay.fire: Qt cannot connect a str signal to an object signal)
 
     def __init__(self, fn):
         super().__init__()
