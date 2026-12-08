@@ -19,6 +19,8 @@ jobs:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    permissions:
+      contents: write       # only to keep the latest screenshots on the screenshots-<os> branches
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -47,6 +49,22 @@ jobs:
           name: screenshots-${{ runner.os }}
           path: screenshots
           if-no-files-found: ignore
+      - name: Keep the latest screenshots on a branch (easy to view on GitHub)
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository || always() && github.event_name != 'pull_request'
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          [ -d screenshots ] && ls screenshots/*.png >/dev/null 2>&1 || exit 0
+          B="screenshots-$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')"
+          git config --global user.name "Vaanam CI"
+          git config --global user.email "ci@users.noreply.github.com"
+          git init -q shots && cd shots
+          git checkout -q -b "$B"
+          cp ../screenshots/*.png .
+          printf 'Screenshots of the window (%s, %s)\n\nCommit %s - %s\n' "$RUNNER_OS" "$GITHUB_REF_NAME" "$GITHUB_SHA" "$(date -u)" > README.md
+          git add -A && git commit -q -m "Screenshots for $GITHUB_SHA ($RUNNER_OS)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$B"
 
   installer:
     runs-on: ubuntu-latest
