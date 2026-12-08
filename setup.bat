@@ -1,5 +1,5 @@
 @echo off
-REM Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+REM Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 setlocal EnableExtensions EnableDelayedExpansion
 title Vaanam setup
 cd /d "%~dp0"

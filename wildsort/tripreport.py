@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Trip report: one self-contained web page for a shoot - species list (English, Tamil, scientific), the best
 photo of each species, dates, place and counts. Opens in any browser; easy to share (one file, no links to
 your disk). (c) 2026 Varun Marimuthu."""

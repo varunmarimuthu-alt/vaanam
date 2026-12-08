@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Drives the main window through a whole session with a stand-in Qt (tests/qtstub): load, identify (live
 updates), folders, stacks, review mode, summary, apply, corrections, rename, re-identify dialog.
 Run by test_gui_smoke.py in a separate process so the stand-in never mixes with a real PySide6."""
@@ -59,16 +59,13 @@ sorter.set_destination(it, "Birds/Malabar Grey Hornbill (Ocyceros griseus)", w.s
 w._after_edit([it], "x")
 assert "Ocyceros griseus" in str(it.placed) and it.placed.exists()
 gui.ReidentifyDialog(w.s, 3, True).choice()
-gui.RenameDialog(["A (b c)"], "Birds/X", 2).folder()
 gui.SettingsDialog(w.s, w).values()
 w._about()
 
 # ---- 0.18: gallery, compare, zoom, drag & drop, Ctrl+Z, lifers, status clock, trip report, first run
 from wildsort import gui_extras, gui_lifelist  # noqa: E402
-w._show_gallery(); w._fill_gallery()
-rows = gui_extras.gallery_rows(plan.items, lambda f: sorter.base_folder(f, w.s))
-assert rows and all(r[4] >= 1 for r in rows)
-w._gallery_open(rows[0][0]); assert w._current_folder == rows[0][0]
+first = next(iter(gui.children(w._tree(), "")), "")
+w._navigate(first); assert w._current_folder == first
 w._zoom_toggled(True); w._zoom_toggled(False)
 gui_extras.CompareDialog(plan.items[:2], w._flag_items, w)
 w._compare()
@@ -93,8 +90,6 @@ w._open_path = lambda p: None
 w._trip_report()
 page = out.read_text(encoding="utf-8")
 assert "Varun Marimuthu" in page and "Ocyceros griseus" in page, page[:500]
-gui_extras.FirstRunDialog(w.s, [("offline", "This PC"), ("gemini", "Gemini")]).values()
-w._first_run()
 w._show_guesses(plan.items[0])
 gui_lifelist.LifeListDialog(w.s, w)
 v = gui.SettingsDialog(w.s, w).values(); assert v["theme"] in ("dark", "light")
@@ -138,9 +133,8 @@ w._navigate(UNCLEAR_FOLDER); assert rv in w._folder_items(UNCLEAR_FOLDER)
 plan.applied_mode = "copy"; plan.finalised = False
 w._learn(plan); assert plan.learned is not None
 gui_extras.LearningDialog(w)
-w._countries_changed(); w._update_key_state(); w._update_steps(); w._save_splits(); w._restore_splits()
+w._update_key_state(); w._update_steps(); w._save_splits(); w._restore_splits()
 w._toggle_log(True); w._toggle_log(False); w._escape(); w._show_all()
-gui_extras.FirstRunDialog(w.s, [("offline", "This PC")], cloud=False).values()
 # ---- 0.19 menus, theme switch, Tamil line, folder header with bursts
 w._build_menu()
 w._set_look(theme="light"); assert w.s["theme"] == "light"
@@ -151,7 +145,7 @@ w._navigate(kf); w._update_folder_head()
 from wildsort.tamil import shared  # noqa: E402
 shared().names["alcedo atthis"] = "சிறிய மீன்கொத்தி"
 assert w._tamil_line("Alcedo atthis") == "சிறிய மீன்கொத்தி"
-w._sync_engine_menu(0); w._open_doc = lambda rel: None; w._focus_countries()
+w._sync_engine_menu(0); w._open_doc = lambda rel: None
 # ---- 0.19.2 place box with suggestions
 pb = w.place_box
 pb._results["Thattekad Bird Sanctuary, IN-KL, IN"] = {"id": 7, "name": "x", "lat": 10.1, "lng": 76.7}
@@ -220,6 +214,7 @@ THATTEKAD = {"name": "Thattekad Bird Sanctuary, Kerala, India", "short": "Thatte
              "lat": 10.13, "lng": 76.68, "country": "India", "cc": "IN", "state": "Kerala", "kind": "locality",
              "radius_km": 30, "source": "OpenStreetMap"}
 wz.place.line.setText("Thatekad")
+wz.place._edited("Thatekad"); assert wz.place.chosen is None          # typing: no old choice is kept
 wz.place.set_hits([THATTEKAD], typed="Thatekad")
 wz.place._row(0)
 assert wz.place.chosen["cc"] == "IN"
@@ -230,7 +225,7 @@ ok(ws["trip_month"] == 1, ws["trip_month"])
 assert ws["place"].startswith("Thattekad") and ws["place_point"] == [10.13, 76.68] and ws["place_cc"] == "IN"
 assert ws["place_radius_km"] == 30 and ws["recent_places"][0].startswith("Thattekad")
 built = Checklist("area_x", "Thattekad", {"bird"}); built.info = {"in_season": 3, "month": 1, "season": "Dec–Feb"}
-worldlists.build_now = lambda s, log=print: (log("downloading"), built)[1]
+worldlists.build_now = lambda s, log=print, force=False: (log("downloading"), built)[1]
 wz._enter_list(); wz._build_list()
 wz._commit("options"); wz._enter_ready()
 ok(ws["engine"] in ("offline", "hybrid"), ws["engine"])

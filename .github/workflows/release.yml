@@ -70,7 +70,7 @@ jobs:
         run: |
           V=${{ steps.v.outputs.version }}
           awk -v v="## $V " 'index($0, v)==1{f=1; next} /^## /{if(f) exit} f' CHANGELOG.md > notes.md
-          printf '\n---\nDownload **Vaanam-Setup-%s.exe** (Windows) or **Vaanam-%s-linux.tar.gz**. Free for personal, non-commercial use.\n' "$V" "$V" >> notes.md
+          printf '\n---\nDownload **Vaanam-Setup-%s.exe** (Windows) or **Vaanam-%s-linux.tar.gz**. Free software under the GNU GPL v3.\n' "$V" "$V" >> notes.md
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

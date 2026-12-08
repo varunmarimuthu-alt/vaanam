@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Offline engine: runs entirely on this computer.
 
 Two passes per photo:
@@ -51,11 +51,6 @@ SCENE_PROMPTS = {
     "a blurry out of focus photo": "non_wildlife",
     "a very dark underexposed photo": "non_wildlife",
 }
-
-
-def _pick_device(pref: str) -> str:   # kept for older callers; see accel.setup()
-    from .. import accel
-    return accel.setup(pref)["device"]
 
 
 class OfflineEngine(Engine):

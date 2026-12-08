@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 # Vaanam release check: is every file exactly as published?
 # installer\release.manifest lists a SHA-256 for every file of the release and is signed with the
 # Vaanam release key (RSA-3072, SHA-256). This script checks the signature with the public key below,

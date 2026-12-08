@@ -1,3 +1,4 @@
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Independent check of an Authenticode signature written by sign_pe.py (parsing with asn1crypto-free code)."""
 import hashlib, struct, sys
 from cryptography import x509

@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Where were the photos taken? Type the region freely ("thatekad", "masai mara", "Valparai, Tamil Nadu") and
 Vaanam finds the place - spelling mistakes included - with its coordinates, country and a sensible radius for
 the species lists around it.
@@ -108,11 +108,12 @@ def search(text: str, n: int = 8, session=None, known=()) -> list[dict]:
         return []
     session = _session(session)
     found: list[dict] = []
+    failed = 0
     for fn in (_photon, _inat):
         try:
             found += fn(text, n, session)
         except Exception:
-            continue
+            failed += 1
     out, seen = [], set()
     for c in found:
         key = norm(c["name"])
@@ -129,6 +130,8 @@ def search(text: str, n: int = 8, session=None, known=()) -> list[dict]:
         if fix:
             return [{"name": fix, "short": fix, "lat": None, "lng": None, "country": "", "cc": "", "state": "",
                      "kind": "", "radius_km": DEFAULT_KM, "source": "your places"}]
+    if not out and failed == 2:
+        raise ConnectionError("the place search could not be reached")   # offline - not a spelling problem
     return out[:n]
 
 

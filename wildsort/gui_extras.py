@@ -1,14 +1,13 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """0.18 window additions: species gallery, compare view, drag-and-drop folders, the first-run page and the
 look-alike reference photos. (c) 2026 Varun Marimuthu."""
 from __future__ import annotations
 
-from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QMimeData, QObject, QRunnable, QSize, Qt, QThreadPool, Signal
 from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGridLayout,
+    QAbstractItemView, QDialog, QGridLayout,
     QHBoxLayout, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem, QPushButton, QSizePolicy,
     QVBoxLayout, QWidget,
 )
@@ -102,25 +101,6 @@ class _CoverJob(QRunnable):
 
 
 # ---------------------------------------------------------------- species gallery
-
-def gallery_rows(items, base_folder, tamil=lambda s: ""):
-    """One row per species folder: (folder, common, scientific, tamil, photos, cover item). Birds first."""
-    from .tripreport import _cover
-    by: dict[str, list] = {}
-    for it in items:
-        d = it.decision
-        if d.status != "sorted" or not d.folder or not (d.common or d.scientific):
-            continue
-        by.setdefault(base_folder(d.folder), []).append(it)
-    order = {"bird": 0, "mammal": 1}
-    rows = []
-    for folder, members in by.items():
-        d = members[0].decision
-        rows.append((order.get(d.category, 2), (d.common or d.scientific).lower(), folder, d.common, d.scientific,
-                     tamil(d.scientific) if d.scientific else "", len(members), _cover(members)))
-    rows.sort(key=lambda r: (r[0], r[1]))
-    return [r[2:] for r in rows]
-
 
 class SpeciesGallery(QListWidget):
     """Every species of the shoot as a card: the best photo (cropped to the animal), English, Tamil and
@@ -325,82 +305,6 @@ class CompareDialog(QDialog):
 
 # ---------------------------------------------------------------- first start: one simple page
 
-class FirstRunDialog(QDialog):
-    """The start page: photo folder, where you shot, which AI and the cloud AI key - everything on one page."""
-
-    def __init__(self, s: dict, engines, parent=None, cloud: bool = True):
-        super().__init__(parent)
-        self.s = s
-        self.cloud = cloud
-        self.setWindowTitle("Welcome to Vaanam")
-        self.setMinimumWidth(560)
-        title = QLabel("Welcome to Vaanam  \u00b7  \u0bb5\u0bbe\u0ba9\u0bae\u0bcd")
-        title.setObjectName("species")
-        intro = QLabel("Four things and you are ready. Photos are copied into species folders (the originals "
-                       "stay where they are) only when you Finalise.\n\nFree for personal, non-commercial use "
-                       "(see LICENSE). Identifications are made by AI and can be wrong - please check them.")
-        intro.setWordWrap(True); intro.setObjectName("dim")
-        self.folder = QLineEdit(s.get("last_input", ""))
-        self.folder.setPlaceholderText("Folder with your RAW photos")
-        browse = QPushButton("Browse…"); browse.clicked.connect(self._browse)
-        frow = QHBoxLayout(); frow.addWidget(self.folder, 1); frow.addWidget(browse)
-        self.place = PlaceBox(dict(s))
-        self.engine = QComboBox()
-        for key, label in engines:
-            self.engine.addItem(label, key)
-        i = self.engine.findData(s.get("engine", "offline"))
-        self.engine.setCurrentIndex(max(i, 0))
-        self.gemini = QLineEdit(s.get("gemini_api_key", "")); self.gemini.setEchoMode(QLineEdit.Password)
-        self.gemini.setPlaceholderText("free from aistudio.google.com (API key)")
-        self.claude = QLineEdit(s.get("claude_api_key", "")); self.claude.setEchoMode(QLineEdit.Password)
-        self.claude.setPlaceholderText("optional - from console.anthropic.com")
-        self.ebird = QLineEdit(s.get("ebird_api_key", ""))
-        self.ebird.setPlaceholderText("optional - free from ebird.org/api/keygen (bird lists)")
-        f = QFormLayout()
-        f.setRowWrapPolicy(QFormLayout.WrapLongRows)
-        f.addRow("1  Photos", frow)
-        f.addRow("2  Where you shot", self.place)
-        f.addRow("3  Identify with", self.engine)
-        if cloud:
-            f.addRow("4  Gemini key", self.gemini)
-            f.addRow("    Claude key", self.claude)
-        f.addRow("    eBird key", self.ebird)
-        note = QLabel("With a cloud key, the photos the offline AI is unsure about get a second opinion from the "
-                      "cloud (only those, as small crops). Without one, everything stays on this PC."
-                      if cloud else "This is an offline installation: nothing leaves this PC.")
-        note.setWordWrap(True); note.setObjectName("dim")
-        self.tamil = QCheckBox("Show Tamil bird names in the app (folders stay English)")
-        self.tamil.setChecked(bool(s.get("show_tamil_names", True)))
-        bb = QDialogButtonBox()
-        go = bb.addButton("Start", QDialogButtonBox.AcceptRole); go.setObjectName("primary")
-        bb.addButton("Later", QDialogButtonBox.RejectRole)
-        bb.accepted.connect(self.accept); bb.rejected.connect(self.reject)
-        v = QVBoxLayout(self); v.setContentsMargins(22, 18, 22, 16); v.setSpacing(10)
-        v.addWidget(title); v.addWidget(intro); v.addLayout(f); v.addWidget(note); v.addWidget(self.tamil)
-        v.addWidget(bb)
-
-    def _browse(self):
-        d = QFileDialog.getExistingDirectory(self, "Folder with your RAW photos", self.folder.text() or str(Path.home()))
-        if d:
-            self.folder.setText(d)
-
-    def values(self) -> dict:
-        p = self.place.s
-        if self.place.text() != (p.get("place") or ""):
-            self.place._typed()
-        out = {"last_input": self.folder.text().strip(), "place": p.get("place", ""),
-               "place_point": p.get("place_point", []), "place_id": p.get("place_id", 0),
-               "recent_places": p.get("recent_places", []), "region_hint": p.get("place", ""),
-               "engine": self.engine.currentData() or "offline", "show_tamil_names": self.tamil.isChecked(),
-               "ebird_api_key": self.ebird.text().strip(), "welcome_done": True, "first_run_done": True}
-        if self.cloud:
-            out["gemini_api_key"] = self.gemini.text().strip()
-            out["claude_api_key"] = self.claude.text().strip()
-            if out["engine"] == "offline" and (out["gemini_api_key"] or out["claude_api_key"]):
-                out["engine"] = "hybrid" if self.engine.findData("hybrid") >= 0 else out["engine"]
-        return out
-
-
 # ---------------------------------------------------------------- corrections log
 
 class LearningDialog(QDialog):
@@ -567,6 +471,8 @@ class PlaceBox(QWidget):
     def _store(self, name: str, r: dict | None):
         self.s["place"] = name
         self.s["region_hint"] = name
+        # a new place: its country is found again (never the previous place's country)
+        self.s.update(place_cc="", place_country="", place_radius_km=40)
         if r and r.get("lat") is not None:
             self.s["place_point"], self.s["place_id"] = [r["lat"], r["lng"]], r["id"]
         else:

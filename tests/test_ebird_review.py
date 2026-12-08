@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """eBird checklists (fake eBird server), merging with iNaturalist, review edits."""
 from pathlib import Path
 
@@ -167,16 +167,6 @@ def test_flag_mode_keeps_species_folder():
     it = item("Birds/Tiger (Panthera tigris)")
     sorter.set_focus(it, "reject", s)
     assert it.decision.folder == "Birds/Tiger (Panthera tigris)" and it.focus == "reject"
-
-
-def test_location_known(monkeypatch, tmp_path):
-    files = [RawFile(tmp_path / "a.NEF")]
-    monkeypatch.setattr(sorter.rawfiles, "read_metadata", lambda p: (None, None, ""))
-    assert not sorter.location_known(dict(settings.DEFAULTS), files)
-    assert sorter.location_known(dict(settings.DEFAULTS, ebird_preset="Sri Lanka"), files)
-    monkeypatch.setattr(sorter.rawfiles, "read_metadata", lambda p: (None, (7.0, 80.0), ""))
-    assert not sorter.location_known(dict(settings.DEFAULTS), files)     # photo GPS is ignored by default
-    assert sorter.location_known(dict(settings.DEFAULTS, use_gps=True), files)
 
 
 def test_runs_without_console(monkeypatch, tmp_path):

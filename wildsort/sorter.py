@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """The sorting pipeline.
 
 plan():   scan -> capture time + GPS -> species checklists -> bursts -> keyframes
@@ -1351,21 +1351,6 @@ def set_focus(item: PlanItem, focus: str, settings: dict) -> None:
     item.focus = focus
     folder = with_focus(d.folder, focus, settings) if d.status == "sorted" else d.folder
     item.decision = replace(d, folder=folder)
-
-
-def location_known(settings: dict, files: list, sample: int = 15) -> bool:
-    """Is there anything telling us where these photos were taken?"""
-    if settings.get("place") or settings.get("countries") or settings.get("region_hint") or settings.get("ebird_regions") or settings.get("ebird_preset") \
-            or settings.get("species_filter_file"):
-        return True
-    if settings.get("use_gps", False):
-        for f in files[:sample]:
-            try:
-                if rawfiles.read_metadata(f.path)[1]:
-                    return True
-            except Exception:
-                pass
-    return False
 
 
 # ---------------------------------------------------------------------- undo

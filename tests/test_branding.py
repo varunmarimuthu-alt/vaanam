@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Logo and app icon (0.12)."""
 import pytest
 from PIL import Image
@@ -88,3 +88,21 @@ def test_shortcuts_are_windows_only():
     import sys
     if not sys.platform.startswith("win"):
         assert branding.update_windows_shortcuts() is False
+
+
+def test_every_source_file_carries_the_gpl_header():
+    """Like Imai: GNU GPL v3 or later, said at the top of every source file (and no left-over old licence)."""
+    import subprocess
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    files = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True).stdout.split("\0")
+    src = [f for f in files if f.endswith((".py", ".go", ".bat", ".sh", ".ps1")) and "qtstub" not in f]
+    if not src:
+        return                                   # not a git checkout (a release folder)
+    missing = [f for f in src if "SPDX-License-Identifier: GPL-3.0-or-later" not in
+               (root / f).read_text(encoding="utf-8", errors="replace")[:600]]
+    assert not missing, missing
+    assert "GNU GENERAL PUBLIC LICENSE" in (root / "LICENSE").read_text(encoding="utf-8")[:200]
+    for f in files:
+        if f and f not in ("CHANGELOG.md", "tests/test_branding.py") and (root / f).suffix in (".py", ".go", ".md", ".yml", ".bat", ".ps1", ".sh"):
+            assert "PolyForm" not in (root / f).read_text(encoding="utf-8", errors="replace"), f

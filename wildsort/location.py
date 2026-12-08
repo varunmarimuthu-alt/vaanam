@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Location-aware filtering: which species can actually occur where the photo was taken.
 
 A checklist is built from iNaturalist research-grade observations - either for a region
@@ -385,9 +385,24 @@ class LocationService:
                 pt = [h["lat"], h["lng"]]
         if len(pt) < 2:
             return None
+        if place and not (self.s.get("place_cc") or self.s.get("place_country")):
+            self._fill_country(place, pt)              # chosen without its country (older settings, place box)
         return {"place": place, "lat": pt[0], "lng": pt[1], "radius_km": int(self.s.get("place_radius_km") or 40),
                 "cc": self.s.get("place_cc", ""), "country": self.s.get("place_country", ""),
                 "month": int(self.s.get("trip_month") or 0)}
+
+    def _fill_country(self, place: str, pt) -> None:
+        """The country of a place known only by name and position: the nearest match of the name search."""
+        from .geo import search
+        try:
+            hits = [h for h in search(place) if h.get("lat") is not None and (h.get("cc") or h.get("country"))]
+        except Exception:
+            return
+        if not hits:
+            return
+        best = min(hits, key=lambda h: (h["lat"] - pt[0]) ** 2 + (h["lng"] - pt[1]) ** 2)
+        if (best["lat"] - pt[0]) ** 2 + (best["lng"] - pt[1]) ** 2 < 4.0:     # within about 2 degrees
+            self.s.update(place_cc=best.get("cc", ""), place_country=best.get("country", ""))
 
     def for_place(self) -> Checklist | None:
         """The species list of the chosen place and month (built once, kept in Vaanam's species index);

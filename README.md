@@ -26,7 +26,7 @@ Your RAW folder\
   _Vaanam logs\                                   (what moved where, for Undo, plus a CSV report)
 ```
 
-* **Output modes** (Output > Files): **Copy** (default - originals never moved, renamed or edited; keywords are
+* **Output modes** (in the setup's *Files* choice): **Copy** (default - originals never moved, renamed or edited; keywords are
   written into the copies' sidecars), **Move**, or **Leave files where they are** (keywords only, in place).
   Copy checks free disk space first, and a re-run skips photos it already copied.
 * **JPEG/HEIF files are ignored** and stay where they are (unless you turn on "also move a JPEG shot together with the RAW").
@@ -35,18 +35,20 @@ Your RAW folder\
 * **Bursts are fast.** Frames taken within 2 s of each other form a burst. Vaanam identifies the 2 sharpest
   keyframes and labels the whole burst from them - a 40-frame hornbill burst costs 2 identifications, not 40.
   If the keyframes disagree (a second subject flew in), it checks every frame of that burst.
-* **Location-aware.** Type where you shot ("Karnataka", "South India", "Kabini") and/or let it read GPS from the photos.
-  Birds, mammals, reptiles and amphibians are then limited to species recorded there (an iNaturalist checklist,
-  downloaded once and kept for offline use). Cloud engines are told the location too.
+* **Place and month.** Type where you shot ("Kabini", "Thattekad", "Masai Mara" - spelling mistakes are fine) and
+  the month of the trip. Species recorded there in that season (migrants included) are preferred, then those
+  recorded there at other times, then the country's list; the AI decides the rest - a hint, never a wall. The
+  lists are kept for offline use and refreshed weekly. Cloud engines are told the place and month too. The GPS
+  in photos is not used.
 * **Keywords in .xmp sidecars.** Species (common + scientific name) are written as keywords, e.g.
   `Wildlife > Birds > Common Kingfisher > Alcedo atthis`, merged into any existing sidecar without touching your edits.
   Choose "tag only" (untick *Move into species folders*) to keep your own folders and filter by keyword instead.
-* **Focus check (off by default; turn on in *More settings*).** Each bird/mammal frame gets a sharpness score on
+* **Focus check (off by default; turn on in *Options > More settings*).** Each bird/mammal frame gets a sharpness score on
   the subject. Every species folder then gets two subfolders: **Sharp** and **Culled** (frames much softer than the
   sharpest of their burst, or than the species folder's typical frame). The sharpest frame of each burst is
   tagged "Best of burst". You can rename the subfolders, or choose to only tag Sharp / Culled in the .xmp.
 * `.xmp` and other sidecar files move with their RAW, so your edits and ratings stay attached.
-* **Preview first**: *Preview* shows exactly where every file would go and moves nothing. *Undo last sort* puts
+* **Identify first**: *Identify* shows exactly where every file would go and moves nothing. *File > Undo last sort* puts
   every file back and removes or restores the keywords it wrote.
 
 ## Recognition engines
@@ -55,9 +57,9 @@ Your RAW folder\
 |---|---|---|---|
 | **Offline** | No (after first model download) | Free | BioCLIP 2 (Tree-of-Life model, ~950k species) + CLIP scene check. Uses an NVIDIA GPU if present, otherwise CPU. |
 | **Smart Hybrid** | Only for unsure photos | Low | Local AI on the whole shoot first; only the unsure ~5-10% (_Needs_Review keyframes) go to the cloud, as tight animal crops with the local top-3 as hints. Near-cloud accuracy at minimal cost; optional per-run limit. Recommended once you have an API key. |
-| **Gemini** / **Claude** | Yes | Per photo | Sends a ~1024 px JPEG preview (never the RAW). Needs an API key (*API keys* button). Set a region in Settings for better IDs. |
+| **Gemini** / **Claude** | Yes | Per photo | Sends a ~1024 px JPEG preview (never the RAW). Needs an API key (*Options > Keys*). The place and month from the setup are sent with each photo. |
 
-Your own regional list: *More settings > Own species list* takes a CSV with the columns
+Your own regional list: *Options > More settings > Own species list* takes a CSV with the columns
 `common_name,scientific_name,category` (category = bird / mammal / reptile / amphibian) - see
 `user_data\species_list_example.csv`. Its common names are used for the folder names.
 
@@ -113,29 +115,30 @@ Run `Install Vaanam.bat` from the new version's zip - it finds the existing inst
 or drag the new zip onto `update.bat`. Settings, models and packages are kept; only what changed is installed.
 Details: [docs/UPDATING.md](docs/UPDATING.md).
 
-## Bird and mammal checklists (offline BioCLIP 2 engine)
+## Species lists for the place and month
 
-The *Species checklists* panel builds, for any country, state, district or national park / hotspot on Earth:
-the official **eBird bird checklist** and an **iNaturalist mammal list** (plus reptiles and amphibians;
-for a park: everything recorded within 30 km). Both are kept for offline use.
+When you choose a place and month in the setup, Vaanam builds its species list from iNaturalist research-grade
+sightings (birds, mammals, reptiles and amphibians) and, with a free eBird key, eBird's bird list of the district:
 
-1. Add a free eBird API key: Vaanam asks for it on first start (welcome screen), or use the **API keys** button.
-2. Pick a **rough area** (e.g. *India - South*, *East Africa*), or a precise **country > state > district > park**.
-3. *Download checklists*. BioCLIP 2 will then only choose among birds and mammals recorded there.
-   (No eBird key? Pick a rough area: birds and mammals then both come from iNaturalist.)
+1. species recorded around the place in that month and the months either side - residents and migrants;
+2. species recorded there at other times of year;
+3. the country's list, as the fallback.
 
-When you sort, photos **with GPS** use the checklist of the state they were taken in automatically. If the photos
-have no GPS and no area is set, Vaanam **asks at the start** with the same rough options.
+The AI's guesses are weighted in that order; a species on no list can still win when the AI is sure (with a
+note to check it), and the cloud AI is the next fallback. The lists are kept in Vaanam (*Tools > Species
+lists*), refreshed once a week when it starts, and never deleted. Remote places with few records automatically
+look further out.
 
 ## First start
 
-One page asks (once) for your photo folder, where you shot and which AI (plus its key for a cloud AI); the
-eBird key (free) is optional. *Later* is fine. Change keys any time with the **API keys** button in the top bar
-(*Test keys* checks they work).
+A short setup asks, one step at a time: your keys (eBird, and Gemini or Claude - only the first time), the photo
+folder and where to sort into, the place and month, then builds the species list, asks a few options and offers
+to begin. It opens again with *File > New sorting session* (Ctrl+N) or *Change…* at the top; untick *Show this
+when Vaanam starts* to skip it. Keys: *Options > Keys*.
 
 ## Fast RAW viewer
 
-**Viewer** button (or **V** on a selected photo), Start menu *Vaanam Viewer*, or `python -m vaanam view <folder>`.
+*Tools > RAW viewer* (or **V** on a selected photo), Start menu *Vaanam Viewer*, or `python -m vaanam view <folder>`.
 Shows the camera's embedded preview at screen size - instant, even for 45-60 MP files - and pre-loads the next and
 previous photos. **Z** / double-click: 100% (full resolution, drag to pan, navigator in the corner);
 **Left / Right**, **Space**, mouse wheel: next / previous; **I**: info (camera, lens, exposure, date, GPS, histogram
@@ -150,10 +153,10 @@ key it is simply ignored. Turn it off under Recognition.
 
 ## Life list and eBird (optional)
 
-Tick **Output > Add sightings to my life list**. From then on every species you sort is recorded with date,
-time and place (GPS from the photo, otherwise the park / area you chose), in `user_data\lifelist.json`.
+Tick **Add sightings to my life list** (in the setup's options). From then on every species you sort is recorded with date,
+time and place (the place you chose in the setup), in `user_data\lifelist.json`.
 
-* **Life List** button: all species in the order you first photographed them, where and when, days seen, photos.
+* *Tools > Life List*: all species in the order you first photographed them, where and when, days seen, photos.
   Filter birds / mammals, search, open the photos, or save the list as a spreadsheet (CSV).
 * **Export to eBird...**: your bird sightings grouped into one checklist per date and place. Enter how many of
   each bird you saw (leave 0 for "present" = X), rename places if you like, and Vaanam writes an
@@ -166,29 +169,30 @@ time and place (GPS from the photo, otherwise the park / area you chose), in `us
 
 * **Four steps** (bar under the top bar): 1 Identify > 2 Check species folders > 3 Review unsure > 4 Finalise.
   Drag the bars between panels to resize them (also above the Activity panel).
-* **Left panel**: the RAW folder, the **place** (suggestions as you type; birds get the eBird list of the area
-  around it, other wildlife its country's list - a hint, never a wall), the AI and its cloud key, and output options.
-* **Identify** identifies everything; nothing moves until **Finalise**. The main area then shows the folders
-  as cards (back / forward / up like a file explorer). Frames with only a wing, cut off or empty go to
+* **The setup** (Ctrl+N, or *Change…* at the top): photo folder, place and month, species list, options. The
+  line at the top shows the folder, place and month. (The old settings panel: *View > Settings panel*.)
+* **The main area is a file explorer** (back / forward / up and the path): your photo folder and its subfolders
+  before Identify, the species folders after.
+* **Identify** identifies everything; nothing moves until **Finalise**. Frames with only a wing, cut off or empty go to
   *Unclear and rejects*. A wrong species folder: *Wrong species? Re-identify* on the right (three
   alternatives, ask the AI again, or type it) - the whole folder changes. Review shows the sorter beside three
   photos of each of the AI's guesses; Skip sends a photo to Unclear and rejects. Finalise learns from your
   corrections (More > Corrections log). Status dots: green = sorted, amber = needs review, red = unreadable.
-* Use the **Filter** chips (All, Unsure, Birds, Mammals, Best, Rejected), the search box (English, Tamil or
-  scientific name, file name) or the **Folders** list on the right to look at a group.
-* **Y** species gallery (one card per species with its best photo), **Z** zoom the loupe to the animal at
-  100 %, **C** compare 2-4 photos side by side. Drag photos onto a species in the Folders list.
+* Use **Show:** (All, Unsure, Birds, Mammals, Best, Rejected) and the search box (English, Tamil or
+  scientific name, file name) on the explorer bar, or the **Folders** list on the right, to look at a group.
+* **F** / **Y** folders, **Z** zoom the loupe to the animal at 100 %, **C** compare 2-4 photos side by side. Drag photos onto a species in the Folders list.
   **Ctrl+Z** takes back corrections one by one. Green **NEW** = a species new for your life list.
 * **Trip report**: a self-contained web page of the shoot (best photo of each species, names, dates, place).
-* **Life List**: year and trip lists and a map of your sightings. Light theme and text size: More settings.
+* **Life List**: year and trip lists and a map of your sightings. Light theme and text size: *View* menu.
+* **Disk space**: shown in the status bar (click for details); review photos are deleted after Finalise.
 * Correct anything in **Assign**: pick or type a folder (*Send selected here*), or flag with **P** sharp,
   **X** culled (with the focus check on these go to Sharp / Culled), **R** needs review. Select many with Shift/Ctrl or **Ctrl+A**.
 * **G** grid, **E** / Enter / double-click loupe, **Left/Right** next photo, **Esc** back to grid.
-* **Apply** moves/tags exactly what you see. **Undo last sort** puts everything back.
+* **Finalise** moves/tags exactly what you see. **Undo** (*File > Undo last sort*) puts everything back.
 
 ## Logo and app icon
 
-Click the logo at the top left (or **More settings > Logo and app icon**):
+Click the logo at the top left (or **Options > Logo and app icon**):
 
 * **Design**: feather, bird in flight, owl, pugmark, lens aperture, leaf, bird in the lens, initials (1-3 letters),
   or **My own picture** - any PNG / JPG / ICO; square pictures work best. "Fit" places it on the background,
@@ -260,7 +264,15 @@ menu, and `uninstall-linux.sh` removes it again. Needs Python 3.10-3.13 with ven
 
 ## Licence
 
-(c) 2026 Varun Marimuthu. Source included; free for **personal, non-commercial use** under the PolyForm
-Noncommercial License 1.0.0 (see LICENSE, which also has the disclaimer). Third-party software, models and
-data: THIRD-PARTY-NOTICES.md. Built with AI assistance from Claude (Anthropic).
+Copyright © 2026 Varun Marimuthu. Built with AI assistance from Claude (Anthropic).
+
+Vaanam is free software: you can redistribute it and/or modify it under the terms of the
+**GNU General Public License v3.0** or (at your option) any later version. It comes with **no warranty**.
+See [LICENSE](LICENSE). Third-party components, AI models and data sources and their licences are listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+**Disclaimer.** The species identifications are made by AI models and can be wrong - check them before
+relying on them (for records, eBird submissions or publications). Vaanam copies your photos by default and
+never deletes originals unless you choose Move; keep backups all the same. The data services Vaanam uses
+have their own terms - for example eBird's data is for non-commercial use only.
 

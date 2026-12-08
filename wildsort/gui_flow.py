@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """A layout that wraps its buttons onto a second line when the panel is narrow, instead of making the
 window wider than the screen (which is what clipped the edges in 0.18). Port of Qt's Flow Layout example."""
 from __future__ import annotations

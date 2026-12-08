@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 # Vaanam install manager (Windows PowerShell 5.1 + WinForms; nothing to install first).
 # Collects: install folder, installation type, shortcuts, models, upgrade of an earlier WildSort / Vaanam,
 # then runs install.bat with those options in its own window (so every step stays visible).

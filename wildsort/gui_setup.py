@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """The step-by-step setup, shown when Vaanam starts (and with File > New sorting session):
 
   1 Keys (eBird, Gemini or Claude) - the first time only; later only if a key is needed
@@ -48,7 +48,7 @@ class PlaceSearch(QWidget):
         self.results.currentRowChanged.connect(self._row)
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.setInterval(450)
         self.timer.timeout.connect(self.search)
-        self.line.textEdited.connect(lambda _t: self.timer.start())
+        self.line.textEdited.connect(self._edited)
         self.line.returnPressed.connect(self.search)
         v = QVBoxLayout(self); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(6)
         v.addWidget(self.line); v.addWidget(self.status); v.addWidget(self.results, 1)
@@ -61,6 +61,14 @@ class PlaceSearch(QWidget):
 
     def text(self) -> str:
         return self.line.text().strip()
+
+    def _edited(self, _t):
+        """Typing again: the earlier choice no longer counts until the new search answers."""
+        self._hits = []
+        self.results.clear()
+        self.chosen = None
+        self.status.setText("Keep typing - places appear here…" if len(self.text()) < 3 else "Searching…")
+        self.timer.start()
 
     def search(self):
         text = self.text()
@@ -238,7 +246,7 @@ class SetupWizard(QDialog):
         for i, m in enumerate(MONTHS, 1):
             self.month.addItem(m, i)
         cur = int(self.s.get("trip_month") or 0)
-        if not cur:
+        if not cur and not self.s.get("setup_done"):   # the very first time: this month ("Any" is kept later)
             from datetime import date
             cur = date.today().month
         self.month.setCurrentIndex(max(self.month.findData(cur), 0))
@@ -255,7 +263,7 @@ class SetupWizard(QDialog):
         w, v = _page("Species list for the place")
         self.l_what = QLabel(""); self.l_what.setWordWrap(True); self.l_what.setTextFormat(Qt.RichText)
         self.l_go = QPushButton("Build the species list"); self.l_go.setObjectName("primary")
-        self.l_go.clicked.connect(self._build_list)
+        self.l_go.clicked.connect(lambda: self._build_list(force=True))
         self.l_state = QLabel(""); self.l_state.setObjectName("dim"); self.l_state.setWordWrap(True)
         self.l_log = QListWidget(); self.l_log.setObjectName("setupLog")
         v.addWidget(self.l_what); v.addWidget(self.l_go, 0, Qt.AlignLeft); v.addWidget(self.l_state)
@@ -349,9 +357,12 @@ class SetupWizard(QDialog):
         elif name == "place":
             s["trip_month"] = int(self.month.currentData() or 0)
             if self.no_place.isChecked():
-                s.update(place="", region_hint="", place_point=[], place_cc="", place_country="")
+                s.update(place="", region_hint="", place_point=[], place_cc="", place_country="",
+                         ask_location=False)           # your choice: Identify does not ask again
             elif not self.place.store(s):
                 return False
+            else:
+                s["ask_location"] = True
         elif name == "options":
             s.update(engine=self.o_engine.currentData() or s.get("engine", "offline"),
                      transfer=self.o_files.currentData(), write_xmp=self.o_xmp.isChecked(),
@@ -379,7 +390,7 @@ class SetupWizard(QDialog):
         if self._list_built != (place, month):
             QTimer.singleShot(100, self._build_list)         # start straight away; Next works meanwhile
 
-    def _build_list(self):
+    def _build_list(self, force: bool = False):
         from .gui_widgets import Relay, run_bg
         from . import worldlists
         from .location import describe
@@ -391,7 +402,7 @@ class SetupWizard(QDialog):
         self.l_state.setText("Downloading the species lists… (you can go on - identification uses them when ready)")
 
         def work():
-            c = worldlists.build_now(s_copy, log=log)
+            c = worldlists.build_now(s_copy, log=log, force=force)
             keep = {k: s_copy.get(k) for k in ("place_point", "place_cc", "place_country", "place_radius_km",
                                                 "recent_areas")}
             return (describe(c) if c is not None else "", keep)

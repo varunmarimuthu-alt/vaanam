@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Countries for the species lists: name -> eBird country code. Vaanam keeps places broad on purpose -
 a whole country's list (birds from eBird when a key is set, everything else from iNaturalist), used as a
 hint, never as a wall: a bird that is not on the list can still be identified."""

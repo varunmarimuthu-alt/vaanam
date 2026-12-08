@@ -1,4 +1,4 @@
-# Vaanam (c) 2026 Varun Marimuthu - free for personal, non-commercial use (PolyForm Noncommercial 1.0.0, see LICENSE).
+# Vaanam (c) 2026 Varun Marimuthu - free software under the GNU GPL v3 or later, no warranty (see LICENSE). SPDX-License-Identifier: GPL-3.0-or-later
 """Finding RAW files (any camera brand), reading previews and capture times."""
 from __future__ import annotations
 
@@ -540,6 +540,3 @@ def read_exif_summary(path: Path) -> dict:
     return out
 
 
-def read_capture_time(path: Path):  # kept for compatibility with 0.1.x
-    dt, _gps, src = read_metadata(path)
-    return dt, src
