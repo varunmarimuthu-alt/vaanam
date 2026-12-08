@@ -674,7 +674,7 @@ class GuessPhotos(QWidget):
 
 
 class _SetSignals(QObject):
-    done = Signal(int)
+    done = Signal(object)        # object: it is relayed to Relay.fire(object)
 
 
 def fetch_sets_bg(names, on_done):
