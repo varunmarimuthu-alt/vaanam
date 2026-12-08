@@ -61,15 +61,17 @@ or nothing at all go to **Unclear and rejects**. The folders appear as cards whi
 Mammals... each with its best photo. Open a group, then a species to see its photos. Use the arrows (or
 Alt+Left / Alt+Right / Backspace) to go back, forward and up. If a folder is the wrong species, press
 **Wrong species? Re-identify** on the right: pick one of three species the AI also considered (with
-reference photos), press *Ask the AI again* (it looks without any location limit), or type the name. All
+reference photos; *See photos* shows photos of a typed name), press *Ask the AI again* (it looks without any location limit), or type the name. All
 photos in the folder change together.
 Every folder card, and the line above a species' photos, says how many photos and bursts it has, e.g.
 "24 photos: 3 bursts + 2 single shots" (a burst is a run of frames shot together). *None - move all to Unclear and rejects* sets a whole folder aside.
 
 **3 Review unsure.** Only two panes: the photo with the sorter controls on the left, and on the right the
 AI's three guesses, each with **three representative photos** of that species, its English, Tamil and
-scientific names and a *This one* button. 1 / 2 / 3 accept a guess, or type a name and press Enter;
-*More on the web* opens photos in your own browser. **Skip** (Space) sends the photo and its burst to
+scientific names and a *This one* button. Click a photo to see it large (← → for the others);
+*More photos* adds three more. 1 / 2 / 3 accept a guess, or type a name and press Enter; the 🔎 next to
+the name shows photos of the typed species as a fourth row, with *File as this species*. Everything is shown
+inside Vaanam - no web browser. Photos come from iNaturalist and are downloaded once per species. **Skip** (Space) sends the photo and its burst to
 Unclear and rejects and shows the next one; *Later* leaves it unsure for now; Esc ends the review.
 
 **4 Finalise.** Copies (or moves) the photos into the folders and writes the **corrections log**: what the

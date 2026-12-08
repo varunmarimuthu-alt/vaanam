@@ -583,82 +583,210 @@ class PlaceBox(QWidget):
                               "is ruled out. The GPS in the photos is not used.")
 
 
-# ---------------------------------------------------------------- review: three photos of each guess
+# ---------------------------------------------------------------- review: photos of each guess
+
+class ClickPhoto(QLabel):
+    """A reference photo; click it to see it large."""
+    clicked = Signal()
+
+    def mousePressEvent(self, e):          # (no super(): the test stand-in Qt has no base method)
+        if e.button() == Qt.LeftButton:
+            self.clicked.emit()
+
+
+class PhotoViewer(QDialog):
+    """One reference photo, large, with its photographer. Left / Right go through that species' photos."""
+
+    def __init__(self, photos, index=0, title="", parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(title or "Photo")
+        self.photos, self.i = list(photos), index
+        self.resize(900, 700)
+        v = QVBoxLayout(self); v.setContentsMargins(10, 10, 10, 10); v.setSpacing(8)
+        self.pic = QLabel(""); self.pic.setAlignment(Qt.AlignCenter)
+        self.pic.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        self.credit = QLabel(""); self.credit.setObjectName("dim"); self.credit.setWordWrap(True)
+        prev = QPushButton("◀"); prev.clicked.connect(lambda: self.step(-1))
+        nxt = QPushButton("▶"); nxt.clicked.connect(lambda: self.step(1))
+        close = QPushButton("Close"); close.clicked.connect(self.accept)
+        bar = QHBoxLayout(); bar.addWidget(prev); bar.addWidget(nxt); bar.addWidget(self.credit, 1); bar.addWidget(close)
+        v.addWidget(self.pic, 1); v.addLayout(bar)
+        self.step(0)
+
+    def step(self, d):
+        if not self.photos:
+            return
+        self.i = (self.i + d) % len(self.photos)
+        path, credit = self.photos[self.i]
+        self._pm = QPixmap(str(path))
+        self.credit.setText(f"{self.i + 1} of {len(self.photos)}   ·   " + (f"Photo: {credit}" if credit else "iNaturalist"))
+        self._fit()
+
+    def _fit(self):
+        pm = getattr(self, "_pm", None)
+        if pm is not None and not pm.isNull():
+            self.pic.setPixmap(pm.scaled(self.pic.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._fit()
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Left, Qt.Key_Right):
+            self.step(-1 if e.key() == Qt.Key_Left else 1)
+        else:
+            super().keyPressEvent(e)
+
 
 class GuessPhotos(QWidget):
-    """Beside the photo being reviewed: for each of the AI's three guesses, three representative photos
-    of that species (iNaturalist), its names and a button to choose it. Native - no web browser inside
-    Vaanam (the built-in Chromium of 0.19 crashed on some PCs)."""
-    accept = Signal(int)
-    look_up = Signal(int)
+    """Beside the photo being reviewed: for each of the AI's three guesses, three photos of that species
+    (iNaturalist, downloaded once), its names and a button to choose it; "More photos" adds three more, a click
+    shows a photo large. A fourth row shows the species you typed. Photos only - no web browser of any kind."""
+    accept = Signal(int)          # 0..2: a guess; 3: the typed species
+    more = Signal(str)            # scientific name: download more photos of it
+    TYPED = 3
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, pickable=True):
         super().__init__(parent)
         from PySide6.QtWidgets import QScrollArea
         self.setObjectName("guessPhotos")
-        self.rows = []
+        self.rows, self.guesses, self.typed = [], [], None
+        self.states: dict[str, str] = {}          # scientific -> "ok" / "none" / "offline"
+        self.expanded: set[str] = set()           # species showing 6 photos
+        self.enabled = True
         inner = QWidget(); inner.setObjectName("leftPanel")
         v = QVBoxLayout(inner); v.setContentsMargins(12, 10, 12, 12); v.setSpacing(10)
-        head = QLabel("Compare with photos of each guess"); head.setObjectName("species")
+        self.head = QLabel("Compare with photos of each guess"); self.head.setObjectName("species")
         self.note = QLabel(""); self.note.setObjectName("dim"); self.note.setWordWrap(True)
-        v.addWidget(head); v.addWidget(self.note)
-        for i in range(3):
+        v.addWidget(self.head); v.addWidget(self.note)
+        for i in range(4):
             box = QWidget(); box.setObjectName("guessRow")
             bv = QVBoxLayout(box); bv.setContentsMargins(0, 6, 0, 6); bv.setSpacing(6)
             title = QLabel(""); title.setWordWrap(True); title.setTextFormat(Qt.RichText)
-            pics = []
-            ph = QHBoxLayout(); ph.setSpacing(6)
-            for _ in range(3):
-                lab = QLabel(""); lab.setAlignment(Qt.AlignCenter); lab.setObjectName("refPhoto")
-                lab.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-                lab.setFixedHeight(150)
-                pics.append(lab); ph.addWidget(lab, 1)
-            pick = QPushButton(f"This one  ({i + 1})"); pick.setObjectName("primary")
+            state = QLabel(""); state.setObjectName("dim"); state.setWordWrap(True)
+            bv.addWidget(title); bv.addWidget(state)
+            pics, lines = [], []
+            for _line in range(2):
+                lw = QWidget(); ph = QHBoxLayout(lw); ph.setContentsMargins(0, 0, 0, 0); ph.setSpacing(6)
+                for _ in range(3):
+                    lab = ClickPhoto(""); lab.setAlignment(Qt.AlignCenter); lab.setObjectName("refPhoto")
+                    lab.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+                    lab.setFixedHeight(150); lab.setCursor(Qt.PointingHandCursor)
+                    k = len(pics)
+                    lab.clicked.connect(lambda i=i, k=k: self._enlarge(i, k))
+                    pics.append(lab); ph.addWidget(lab, 1)
+                lines.append(lw)
+                bv.addWidget(lw)
+            pick = QPushButton(f"This one  ({i + 1})" if i < 3 else "File as this species")
+            pick.setObjectName("primary"); pick.setVisible(pickable)
             pick.clicked.connect(lambda _c=False, i=i: self.accept.emit(i))
-            web = QPushButton("More on the web")
-            web.setToolTip("Open photos of this species in your web browser")
-            web.clicked.connect(lambda _c=False, i=i: self.look_up.emit(i))
-            br = QHBoxLayout(); br.addWidget(pick); br.addWidget(web); br.addStretch(1)
-            bv.addWidget(title); bv.addLayout(ph); bv.addLayout(br)
-            v.addWidget(box)
-            self.rows.append({"box": box, "title": title, "pics": pics, "pix": [None] * 3})
+            more = QPushButton("More photos")
+            more.setToolTip("Show three more photos of this species")
+            more.clicked.connect(lambda _c=False, i=i: self._more(i))
+            br = QHBoxLayout(); br.addWidget(pick); br.addWidget(more); br.addStretch(1)
+            bv.addLayout(br)
+            v.addWidget(box); box.setVisible(False)
+            self.rows.append({"box": box, "title": title, "state": state, "pics": pics, "lines": lines,
+                              "more": more, "pix": [None] * 6, "photos": [], "sci": "", "name": ""})
         v.addStretch(1)
         scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(inner)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.addWidget(scroll)
-        self.guesses = []
+        self._tamil = lambda s: ""
 
+    # -- what to show
     def show_guesses(self, guesses, tamil=lambda s: ""):
+        self.guesses, self._tamil = list(guesses)[:3], tamil
+        self.typed = None                       # a new photo: the typed row goes
+        self.states = {k: v for k, v in self.states.items() if v != "offline"}   # offline: try again now
+        self.refresh()
+
+    def set_typed(self, sci, common):
+        """The species you typed, in the fourth row (sci "" = not found)."""
+        self.typed = (common, sci)
+        self.refresh()
+
+    def set_state(self, sci, state):
+        self.states[sci] = state
+        if any(r["sci"] == sci for r in self.rows):
+            self.refresh()
+
+    def wanted(self, sci) -> int:
+        return 6 if sci in self.expanded else 3
+
+    def species(self) -> list[str]:
+        """Scientific names on screen, in order (what to download first)."""
+        out = [g[1] for g in self.guesses if len(g) > 1 and g[1]]
+        if self.typed and self.typed[1]:
+            out.append(self.typed[1])
+        return out
+
+    def refresh(self):
         import html
         from . import refphotos
-        self.guesses = list(guesses)[:3]
-        missing = 0
+        entries = [(g[0], g[1], g[2], i) for i, g in enumerate(self.guesses)]
+        entries += [None] * (3 - len(entries))
+        entries.append((self.typed[0], self.typed[1], None, 3) if self.typed else None)
         for i, row in enumerate(self.rows):
-            if i >= len(self.guesses):
-                row["box"].setVisible(False)
+            e = entries[i]
+            if e is None:
+                row["box"].setVisible(False); row["sci"] = ""
                 continue
-            common, sci, score, _cat = self.guesses[i][:4]
-            ta = tamil(sci) if sci else ""
-            row["title"].setText(f"<b>{i + 1}.  {html.escape(common or sci)}</b>&nbsp;&nbsp;{score:.0%}"
+            common, sci, score, _ = e
+            row["sci"], row["name"] = sci, common or sci
+            ta = self._tamil(sci) if sci else ""
+            label = f"{i + 1}.  " if i < 3 else "You typed:  "
+            row["title"].setText(f"<b>{label}{html.escape(common or sci or '')}</b>"
+                                 + (f"&nbsp;&nbsp;{score:.0%}" if score is not None else "")
                                  + (f"<br><span style='font-size:115%'>{html.escape(ta)}</span>" if ta else "")
                                  + (f"<br><i>{html.escape(sci)}</i>" if sci and common else ""))
-            photos = refphotos.cached_set(sci) if sci else []
+            n = self.wanted(sci)
+            photos = refphotos.cached_set(sci, n=n) if sci else []
+            row["photos"] = photos
             for j, lab in enumerate(row["pics"]):
                 if j < len(photos):
                     pm = QPixmap(str(photos[j][0]))
                     row["pix"][j] = pm if not pm.isNull() else None
-                    lab.setToolTip(("Photo: " + photos[j][1]) if photos[j][1] else "iNaturalist")
+                    lab.setToolTip((("Photo: " + photos[j][1]) if photos[j][1] else "iNaturalist")
+                                   + "  -  click to see it large")
                     lab.setText("" if row["pix"][j] else "–")
                 else:
                     row["pix"][j] = None
-                    lab.setPixmap(QPixmap())
-                    lab.setText("loading…" if j == 0 else "")
-            if not photos:
-                missing += 1
+                    lab.setPixmap(QPixmap()); lab.setText(""); lab.setToolTip("")
+            row["lines"][1].setVisible(n > 3)
+            st = self.states.get(sci, "")
+            if i == 3 and not sci:
+                msg = "No species of that name found on iNaturalist - check the spelling."
+            elif not self.enabled:
+                msg = "Reference photos are switched off (Options menu)."
+            elif st == "offline" and len(photos) < n:
+                msg = "Could not download photos (offline?) - they are tried again with the next photo."
+            elif st == "none" and not photos:
+                msg = "iNaturalist has no photos of this species."
+            elif len(photos) < min(n, 3) and st != "none" and not (st == "ok" and photos):
+                msg = "Loading photos…"
+            else:
+                msg = ""
+            row["state"].setText(msg); row["state"].setVisible(bool(msg))
+            avail_more = n < 6 and st != "none" and bool(photos)
+            row["more"].setVisible(avail_more and self.enabled)
             row["box"].setVisible(True)
-        self.note.setText("Photos are downloaded once per species (iNaturalist; photographers credited on hover)."
-                          if missing else "Hover a photo for its photographer.")
+        self.note.setText("Photos from iNaturalist, downloaded once per species. Click a photo to see it large; "
+                          "hover for the photographer.")
         self._fit()
+
+    def _more(self, i):
+        sci = self.rows[i]["sci"]
+        if sci:
+            self.expanded.add(sci)
+            self.states.pop(sci, None)
+            self.refresh()
+            self.more.emit(sci)
+
+    def _enlarge(self, i, k):
+        row = self.rows[i]
+        if k < len(row["photos"]):
+            PhotoViewer(row["photos"], k, row["name"], self).exec()
 
     def _fit(self):
         for row in self.rows:
@@ -673,27 +801,71 @@ class GuessPhotos(QWidget):
         self._fit()
 
 
+class SpeciesPhotosDialog(QDialog):
+    """Photos of one species (a typed name or the folder's species) - instead of opening a web browser."""
+
+    def __init__(self, query, parent=None, tamil=lambda s: ""):
+        super().__init__(parent)
+        self.setWindowTitle(f"Photos: {query}")
+        self.resize(760, 560)
+        v = QVBoxLayout(self); v.setContentsMargins(0, 0, 0, 8)
+        self.photos = GuessPhotos(self, pickable=False)
+        self.photos.head.setText(f"Photos of {query}")
+        self.photos._tamil = tamil
+        self.photos.more.connect(lambda sci: self._fetch([sci]))
+        close = QPushButton("Close"); close.clicked.connect(self.accept)
+        v.addWidget(self.photos, 1); v.addWidget(close, 0, Qt.AlignRight)
+        self.photos.set_typed(query, "")
+        self.photos.rows[3]["state"].setText("Looking the name up…")
+        from .gui_widgets import run_bg
+        from . import refphotos
+        run_bg(self, lambda: refphotos.resolve(query), self._found)
+
+    def _found(self, hit):
+        if not hit:
+            self.photos.set_typed(self.photos.typed[0] if self.photos.typed else "", "")
+            return
+        sci, common = hit
+        self.photos.set_typed(common, sci)
+        self._fetch([sci])
+
+    def _fetch(self, names):
+        self._sig = fetch_sets_bg(names, lambda _n: self.photos.refresh(),
+                                  n=self.photos.wanted(names[0]), on_each=self.photos.set_state)
+
+
 class _SetSignals(QObject):
     done = Signal(object)        # object: it is relayed to Relay.fire(object)
+    each = Signal(object)        # (scientific, state)
 
 
-def fetch_sets_bg(names, on_done):
-    """Download the review photos of these species in a background thread (never blocks the window)."""
+def fetch_sets_bg(names, on_done, n=3, on_each=None):
+    """Download the review photos of these species in a background thread (never blocks the window).
+    on_each(scientific, state) after each species and on_done(count) at the end - both in the window's thread."""
     import threading
     from .gui_widgets import Relay
     sig = _SetSignals()
     relay = Relay(on_done)              # on_done must run in the window's thread, not in the download thread
     sig.done.connect(relay.fire)
-    sig._relay = relay
+    each = Relay(lambda pair: on_each(*pair)) if on_each else None
+    if each is not None:
+        sig.each.connect(each.fire)
+    sig._relay, sig._each = relay, each
+
+    def emit_each(sci, state):
+        try:
+            sig.each.emit((sci, state))
+        except RuntimeError:
+            pass
 
     def work():
         try:
             from . import refphotos
-            n = refphotos.fetch_sets(names)
+            got = refphotos.fetch_sets(names, n=n, on_each=emit_each if each is not None else None)
         except Exception:
-            n = 0
+            got = 0
         try:
-            sig.done.emit(n)
+            sig.done.emit(got)
         except RuntimeError:
             pass                       # the window closed meanwhile
     threading.Thread(target=work, daemon=True, name="vaanam-refphotos").start()

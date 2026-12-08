@@ -41,7 +41,7 @@ author; all trademarks belong to their owners.
 | [Leaflet](https://leafletjs.com) (loaded by the sightings map page) | the map viewer | BSD-2-Clause |
 | [Google Gemini API](https://ai.google.dev) | cloud AI, with your own key | Google's API terms |
 | [Anthropic Claude API](https://www.anthropic.com) | cloud AI, with your own key | Anthropic's API terms |
-| DuckDuckGo, Google Images, Wikipedia, iNaturalist, eBird web pages | opened in your own browser when you look a species up | each site's own terms |
+| [iNaturalist](https://www.inaturalist.org) photos | photos of each guess in review (photographer and licence shown with every photo) | each photo's own licence (mostly Creative Commons) |
 
 ## The Windows installer
 

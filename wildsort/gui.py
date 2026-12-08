@@ -685,7 +685,7 @@ class MainWindow(QMainWindow):
     STEPS = (
         ("1  Identify", "Group the bursts and identify every photo"),
         ("2  Check species folders", "Open each species folder; fix a wrong one with 'Wrong species?' on the right"),
-        ("3  Review unsure", "Go through the photos Vaanam was unsure about, with a browser to look birds up"),
+        ("3  Review unsure", "Go through the photos Vaanam was unsure about, with photos of each guess to compare"),
         ("4  Finalise", "Copy the photos into the folders and learn from your corrections"),
     )
 
@@ -933,7 +933,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.empty)   # 0
         self.stack.addWidget(self.grid)    # 1
         self.stack.addWidget(self.loupe)   # 2
-        self.stack.addWidget(self._build_review())   # 3: review: sorter + browser
+        self.stack.addWidget(self._build_review())   # 3: review: sorter + photos of each guess
         from .gui_extras import SpeciesGallery
         self.gallery = SpeciesGallery()    # 4: folders explorer
         self.gallery.open_folder.connect(self._navigate)
@@ -972,8 +972,8 @@ class MainWindow(QMainWindow):
         self.stack_toggle.toggled.connect(self._stack_toggled)
         h.addWidget(self.stack_toggle)
         self.btn_review = QPushButton("Review unsure"); self.btn_review.setObjectName("primary")
-        self.btn_review.setToolTip("Go through the photos Vaanam was unsure about, one at a time, with a browser "
-                                   "beside them (1/2/3 accept a guess, type a name, Space skips to Unclear)")
+        self.btn_review.setToolTip("Go through the photos Vaanam was unsure about, one at a time, with photos "
+                                   "of each guess beside them (1/2/3 accept a guess, type a name, Space skips to Unclear)")
         self.btn_review.clicked.connect(self._review_start)
         h.addWidget(self.btn_review)
         self.count_label = QLabel(""); self.count_label.setObjectName("dim"); h.addWidget(self.count_label)
@@ -1221,8 +1221,8 @@ class MainWindow(QMainWindow):
         self.fx_name.lineEdit().setPlaceholderText("or type the species…")
         self.fx_name.lineEdit().returnPressed.connect(self._fx_typed)
         fx_ok = QPushButton("Use this name"); fx_ok.clicked.connect(self._fx_typed)
-        fx_look = QPushButton("Look it up"); fx_look.clicked.connect(self._fx_lookup)
-        fx_look.setToolTip("Search photos of the typed (or current) species in your browser")
+        fx_look = QPushButton("See photos"); fx_look.clicked.connect(self._fx_lookup)
+        fx_look.setToolTip("Photos of the typed (or current) species, downloaded from iNaturalist")
         fb.addWidget(_hbox(self.fx_group, self.fx_name))
         fb.addWidget(_hbox(fx_ok, fx_look, stretch_first=False))
         self.fx_unclear = QPushButton("None - move all to Unclear and rejects")
@@ -1943,7 +1943,7 @@ class MainWindow(QMainWindow):
         self._fx_alts = list(alts or [])
         self._fx_show()
         if not self._fx_alts:
-            self.fx_pick.setText("The AI has no other suggestion - type the species, or use Look it up.")
+            self.fx_pick.setText("The AI has no other suggestion - type the species (See photos shows what it looks like).")
 
     def _fx_choose(self, i):
         if i >= len(self._fx_alts):
@@ -1959,18 +1959,16 @@ class MainWindow(QMainWindow):
         self._fx_apply(f"{self.fx_group.currentData()}/{name}", name)
 
     def _fx_lookup(self):
-        from .gui_browser import search_url
+        """Photos of the typed (or the folder's) species in a small window - no web browser."""
         name = self.fx_name.currentText().strip()
-        if name:
-            sci = name[name.find("(") + 1:name.rfind(")")] if "(" in name and ")" in name else ""
-            common = name.split("(")[0].strip() if sci else name
-        elif self._fx_items:
-            common, sci = self._fx_items[0].decision.common, self._fx_items[0].decision.scientific
-        else:
+        if not name and self._fx_items:
+            d = self._fx_items[0].decision
+            name = d.scientific or d.common
+        if not name:
             return
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
-        QDesktopServices.openUrl(QUrl(search_url(0, common, sci)))
+        from .gui_extras import SpeciesPhotosDialog
+        self._fx_photos = SpeciesPhotosDialog(name, self, self._tamil)
+        self._fx_photos.show()
 
     def _fx_apply(self, target, label):
         items = self._fx_items or self._folder_items(self._current_folder)
@@ -2146,7 +2144,7 @@ class MainWindow(QMainWindow):
 
     # ================================================================ review mode
     def _build_review(self):
-        """Review: the sorter on the left, a browser on the right to look the bird up. Nothing else."""
+        """Review: the sorter on the left, photos of each guess on the right (no web browser). Nothing else."""
         page = QSplitter(Qt.Horizontal); page.setObjectName("mainSplit"); page.setHandleWidth(6)
         page.setChildrenCollapsible(False)
         left = QWidget(); left.setObjectName("reviewPage")
@@ -2158,16 +2156,12 @@ class MainWindow(QMainWindow):
         self.rv_title = QLabel(""); self.rv_title.setObjectName("species"); self.rv_title.setWordWrap(True)
         self.rv_count = QLabel(""); self.rv_count.setObjectName("dim"); self.rv_count.setWordWrap(True)
         g.addWidget(self.rv_title); g.addWidget(self.rv_count)
-        self.rv_guess, self.rv_look = [], []
+        self.rv_guess = []
         for i in range(3):
             b = _wide_button(); b.setObjectName("chip"); b.setMinimumHeight(42)
             b.clicked.connect(lambda _c=False, i=i: self._review_accept(i))
-            lk = QToolButton(); lk.setText("\U0001F50E"); lk.setToolTip("Photos of this species in your web browser")
-            lk.clicked.connect(lambda _c=False, i=i: self._review_lookup(i))
-            self.rv_guess.append(b); self.rv_look.append(lk)
-            row = QWidget(); rh = QHBoxLayout(row); rh.setContentsMargins(0, 0, 0, 0); rh.setSpacing(GAP)
-            rh.addWidget(b, 1); rh.addWidget(lk)
-            g.addWidget(row)
+            self.rv_guess.append(b)
+            g.addWidget(b)
         self.rv_group = QComboBox(); self.rv_group.addItem("Bird", "Birds"); self.rv_group.addItem("Mammal", "Mammals")
         self.rv_name = QComboBox(); self.rv_name.setEditable(True); self.rv_name.setInsertPolicy(QComboBox.NoInsert)
         self.rv_name.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -2175,8 +2169,9 @@ class MainWindow(QMainWindow):
         self.rv_name.lineEdit().setPlaceholderText("or type the species and press Enter")
         self.rv_name.lineEdit().returnPressed.connect(self._review_typed)
         rv_ok = QPushButton("Use this name"); rv_ok.clicked.connect(self._review_typed)
-        rv_find = QToolButton(); rv_find.setText("\U0001F50E"); rv_find.setToolTip("Look the typed name up")
-        rv_find.clicked.connect(lambda: self._open_web(self.rv_name.currentText().strip(), ""))
+        rv_find = QToolButton(); rv_find.setText("\U0001F50E")
+        rv_find.setToolTip("Show photos of the typed species next to the guesses")
+        rv_find.clicked.connect(self._review_find)
         g.addWidget(_hbox(self.rv_group, self.rv_name, rv_ok, rv_find, stretch_first=False))
         self.rv_other = QComboBox()
         self.rv_other.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -2208,8 +2203,9 @@ class MainWindow(QMainWindow):
         page.addWidget(left)
         from .gui_extras import GuessPhotos
         self.rv_photos = GuessPhotos()         # three photos of each guess, side by side with the photo
-        self.rv_photos.accept.connect(self._review_accept)
-        self.rv_photos.look_up.connect(self._review_lookup)
+        self.rv_photos.accept.connect(lambda i: self._review_typed_species() if i == 3 else self._review_accept(i))
+        self.rv_photos.more.connect(lambda sci: self._review_fetch([sci], n=6))
+        self.rv_photos.enabled = bool(self.s.get("reference_photos", True))
         page.addWidget(self.rv_photos)
         page.setStretchFactor(0, 1); page.setStretchFactor(1, 1)
         self.rv_split = page
@@ -2255,46 +2251,86 @@ class MainWindow(QMainWindow):
         self._review_show()
 
     def _review_layout(self, on: bool):
-        """Review mode shows only the sorter and the browser: the side panels and bars step aside."""
+        """Review mode shows only the sorter and the guesses' photos: the side panels and bars step aside."""
         for wdg in (self.left_scroll, self.right_scroll, self.filter_bar, self.toolbar, self.nav_bar,
                     self.folder_head):
             wdg.setVisible(not on)
         if not on and not self._current_folder:
             self.nav_bar.setVisible(self.plan is not None and self.stack.currentIndex() == 4)
 
-    def _review_lookup(self, i):
-        guesses = getattr(self, "_rv_guesses", [])
-        if i < len(guesses):
-            g = guesses[i]
-            self._open_web(g[0], g[1], "mammal" if g[3] == "mammal" else "bird")
-
-    def _open_web(self, common, sci, group="bird", site=0):
-        """Photos of a species in your own web browser (no browser inside Vaanam - it crashed some PCs)."""
-        if not (common or sci):
+    def _review_find(self):
+        """The typed name's photos in the fourth row of the photo panel (name looked up on iNaturalist)."""
+        name = self.rv_name.currentText().strip()
+        if not name:
             return
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
-        from .gui_browser import search_url
-        QDesktopServices.openUrl(QUrl(search_url(site, common, sci, group)))
-
-    def _review_prefetch(self):
-        """Reference photos for the guesses of this photo and the next few (downloaded once, in the background)."""
-        if not self.s.get("reference_photos", True):
-            return
-        q = self._rv_queue[self._rv_pos:self._rv_pos + 4]
-        names = [g[1] for it in q for g in (it.decision.guesses or [])[:3] if g[1]]
+        self.rv_photos.set_typed(name, "")
+        self.rv_photos.rows[3]["state"].setText("Looking the name up…")
+        self.rv_photos.rows[3]["state"].setVisible(True)
         from . import refphotos
-        if not refphotos.missing_sets(names) or getattr(self, "_sets_busy", False):
+        from .gui_widgets import run_bg
+
+        def found(hit):
+            if not self._reviewing:
+                return
+            if not hit:
+                return self.rv_photos.set_typed(name, "")
+            sci, common = hit
+            self.rv_photos.set_typed(common or name, sci)
+            self._review_fetch([sci])
+        run_bg(self, lambda: refphotos.resolve(name), found)
+
+    def _review_typed_species(self):
+        """'File as this species' under the typed name's photos."""
+        typed = self.rv_photos.typed
+        if not typed:
             return
+        common, sci = typed
+        name = common or sci
+        if sci and common and common.lower() != sci.lower():
+            name = common
+        if not name:
+            return
+        self.rv_name.setEditText(name)
+        self._review_typed()
+
+    def _review_fetch(self, names, n=3, then=None):
+        """Download photos of these species in the background (never the same species twice at once); each
+        row of the photo panel fills in as its species arrives."""
+        if not self.s.get("reference_photos", True):
+            return False
+        flying = self.__dict__.setdefault("_rv_flying", set())
+        names = [s for s in dict.fromkeys(names) if s and (s, n) not in flying]
+        if not names:
+            return False
         from .gui_extras import fetch_sets_bg
-        self._sets_busy = True
+        flying.update((s, n) for s in names)
+
+        def each(sci, state):
+            flying.discard((sci, n))
+            self.rv_photos.set_state(sci, state)
 
         def done(_n):
-            self._sets_busy = False
-            if self._reviewing and self._rv_queue:
-                self.rv_photos.show_guesses(getattr(self, "_rv_guesses", []), self._tamil)
-                self._review_prefetch()           # and the next ones
-        self._sets_sig = fetch_sets_bg(names, done)
+            for s in names:
+                flying.discard((s, n))
+            if then and self._reviewing:
+                then()
+        keep = self.__dict__.setdefault("_rv_sigs", [])
+        keep.append(fetch_sets_bg(names, done, n=n, on_each=each))
+        del keep[:-12]                   # (the relays must live until their thread is done; a few is plenty)
+        return True
+
+    def _review_prefetch(self):
+        """Photos of this photo's guesses first, then those of the next few photos (each species once)."""
+        from . import refphotos
+        now = [s for s in self.rv_photos.species() if self.rv_photos.states.get(s) != "offline"]
+        q = self._rv_queue[self._rv_pos + 1:self._rv_pos + 4]
+        ahead = [g[1] for it in q for g in (it.decision.guesses or [])[:3] if g[1]]
+        ahead = [s for s in ahead if self.rv_photos.states.get(s) not in ("offline", "none")]
+        now, ahead = refphotos.missing_sets(now), refphotos.missing_sets(ahead)
+        if now:
+            self._review_fetch(now, then=lambda: self._review_fetch(ahead) if ahead else None)
+        elif ahead:
+            self._review_fetch(ahead)
 
     def _review_skip(self):
         """Skip: no clear bird - the photo (and its burst) goes to Unclear and rejects, and the next one shows."""
@@ -2323,11 +2359,12 @@ class MainWindow(QMainWindow):
                 tamil = self._tamil(sci)
                 b.setText(f"{i + 1}.  {common or sci}   {score:.0%}\n     {sci}" + (f"   {tamil}" if tamil else ""))
                 b.setToolTip(f"File as {common or sci} ({sci})")
-                b.setVisible(True); self.rv_look[i].setVisible(True)
+                b.setVisible(True)
             else:
-                b.setVisible(False); self.rv_look[i].setVisible(False)
+                b.setVisible(False)
         self.rv_group.setCurrentIndex(1 if (guesses and guesses[0][3] == "mammal") else 0)
         self.rv_name.setEditText("")
+        self.rv_photos.enabled = bool(self.s.get("reference_photos", True))
         self.rv_photos.show_guesses(guesses, self._tamil)
         self._review_prefetch()
         self.rv_loupe.setFocus()
