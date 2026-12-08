@@ -1,0 +1,6 @@
+# Blank issues stay allowed: Vaanam's "About > Report a problem" opens one with the version and log filled in.
+blank_issues_enabled: true
+contact_links:
+  - name: User guide
+    url: https://github.com/varunmarimuthu-alt/vaanam/blob/main/docs/USER-GUIDE.md
+    about: How the setup, identification, review and finalise steps work.
