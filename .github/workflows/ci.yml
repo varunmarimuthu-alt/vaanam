@@ -84,3 +84,12 @@ jobs:
           touch payload.zip
           go test ./...
           GOOS=windows GOARCH=amd64 go vet ./...
+      - name: Installer resources (icon, version) compile - as in the release
+        working-directory: setup-exe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils-mingw-w64-x86-64 gcc-mingw-w64-x86-64
+          x86_64-w64-mingw32-windres setup.rc -O coff -o rsrc_windows_amd64.syso
+          touch payload.zip
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o setup-test.exe .
+          ls -la setup-test.exe
