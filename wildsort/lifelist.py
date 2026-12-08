@@ -357,7 +357,7 @@ def write_ebird_files(checklists: list[dict], folder: Path, stem: str = "Vaanam 
         if not buf:
             return
         p = folder / (f"{stem}.csv" if not files and not pending_more() else f"{stem} part {len(files) + 1}.csv")
-        p.write_text("".join(buf), encoding="utf-8")
+        p.write_bytes("".join(buf).encode("utf-8"))   # bytes: rows already end in \r\n (text mode would double it on Windows)
         files.append(p)
         buf, size = [], 0
 
