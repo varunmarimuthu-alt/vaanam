@@ -1,0 +1,15 @@
+name: Idea or wish
+description: Something Vaanam could do better or could do next
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Describe it in your own words - how you sort your photos today and what would help.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it help?

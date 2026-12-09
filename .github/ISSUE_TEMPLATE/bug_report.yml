@@ -1,0 +1,69 @@
+name: Problem report
+description: Something in Vaanam went wrong (a crash, a wrong result, something that does not work)
+title: "Problem: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! The quickest way is **About › Report a problem** inside Vaanam: it fills in the version and
+        the end of today's error log for you. Otherwise, please fill in the boxes below.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What were you doing?
+      description: The steps just before it happened (for example - chose a place, pressed Identify, opened Review).
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Vaanam version
+      description: Shown at the top left of the window and in About › About Vaanam.
+      placeholder: "0.21.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Computer
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      options:
+        - Hybrid (offline AI on this PC)
+        - Online only (cloud AI)
+        - Not sure
+  - type: input
+    id: camera
+    attributes:
+      label: Camera and RAW format
+      placeholder: "e.g. Nikon Z8, .NEF"
+  - type: textarea
+    id: log
+    attributes:
+      label: Error log
+      description: |
+        Tools › Error logs opens the folder. Paste the end of today's vaanam-DATE.log (and worker-DATE.log or
+        hard-crashes.log if there is one), or drag the files here.
+      render: text
+  - type: markdown
+    attributes:
+      value: |
+        Please do not paste your API keys. Wrong species? Say which species it was and, if you can, attach the
+        photo's JPEG preview (not the RAW).
